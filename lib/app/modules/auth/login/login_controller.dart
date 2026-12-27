@@ -1,0 +1,68 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import '../../../core/utils/safe_snackbar.dart';
+import '../auth_controller.dart';
+
+class LoginController extends GetxController {
+  final AuthController _auth = Get.find<AuthController>();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  final formKey = GlobalKey<FormState>();
+
+  final RxBool isLoading = false.obs;
+  final RxBool isGoogleLoading = false.obs;
+  final RxBool obscurePassword = true.obs;
+
+  void togglePasswordVisibility() => obscurePassword.toggle();
+
+  Future<void> login() async {
+    if (!formKey.currentState!.validate()) return;
+    isLoading.value = true;
+    try {
+      final result = await _auth.loginWithEmail(
+        email: emailController.text.trim(),
+        password: passwordController.text,
+      );
+      if (result['success'] == true) {
+        Get.offAllNamed(_auth.dashboardRoute);
+      } else {
+        showSafeSnackbar(
+          'Login Failed',
+          result['message']?.toString() ?? 'Something went wrong',
+          backgroundColor: Colors.red.shade50,
+          colorText: Colors.red,
+        );
+      }
+    } catch (e) {
+      showSafeSnackbar('Error', 'An unexpected error occurred');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> loginWithGoogle() async {
+    isGoogleLoading.value = true;
+    try {
+      final result = await _auth.signInWithGoogle();
+      if (result['success'] == true) {
+        Get.offAllNamed(_auth.dashboardRoute);
+      } else {
+        showSafeSnackbar(
+          'Google Sign-In Failed',
+          result['message']?.toString() ?? 'Something went wrong',
+        );
+      }
+    } catch (e) {
+      showSafeSnackbar('Error', 'Google sign-in failed');
+    } finally {
+      isGoogleLoading.value = false;
+    }
+  }
+
+  @override
+  void onClose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.onClose();
+  }
+}

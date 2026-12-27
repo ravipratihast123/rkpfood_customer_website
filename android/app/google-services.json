@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1092757820766",
+    "project_id": "ravi-sir-20b31",
+    "storage_bucket": "ravi-sir-20b31.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1092757820766:android:4c8c8c60fb9b349f48ebcf",
+        "android_client_info": {
+          "package_name": "com.ecommerce.client.client_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCDT1iz6EWVCT7rCxl4Q7e4woljDjLuYq0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
