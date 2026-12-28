@@ -1,6 +1,9 @@
 class ApiConstants {
-  static const String baseUrl = 'https://rkpfood-backend-5.onrender.com/api/v1';
-  static const String webBaseUrl = 'https://rkpfood-backend-5.onrender.com/api/v1';
+  static const String baseUrl =
+      'https://rkpfood-backend-5.onrender.com/api/v1';
+  static const String webBaseUrl =
+      'https://rkpfood-backend-5.onrender.com/api/v1';
+
 
   // Socket.IO root (no /api/v1 suffix)
   // Socket.IO runs on the server root, not under /api/v1 (a URL path is a namespace).

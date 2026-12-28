@@ -21,7 +21,21 @@ class AuthService extends GetxService {
     }
   }
 
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
+  static const String _webGoogleClientId =
+      String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+  GoogleSignIn? _googleSignInClient;
+
+  GoogleSignIn? _getGoogleSignIn() {
+    if (_googleSignInClient != null) return _googleSignInClient;
+    if (kIsWeb) {
+      if (_webGoogleClientId.isEmpty) return null;
+      _googleSignInClient = GoogleSignIn(clientId: _webGoogleClientId);
+    } else {
+      _googleSignInClient = GoogleSignIn();
+    }
+    return _googleSignInClient;
+  }
+
   final ApiClient _api = Get.find<ApiClient>();
   final StorageService _storage = Get.find<StorageService>();
   final SecureStorageService _secureStorage = Get.find<SecureStorageService>();
@@ -200,7 +214,15 @@ class AuthService extends GetxService {
 
   Future<Map<String, dynamic>> signInWithGoogle() async {
     try {
-      final googleUser = await _googleSignIn.signIn();
+      final googleSignIn = _getGoogleSignIn();
+      if (googleSignIn == null) {
+        return {
+          'success': false,
+          'message':
+              'Google sign-in is not configured for web. Please use email login.',
+        };
+      }
+      final googleUser = await googleSignIn.signIn();
       if (googleUser == null) {
         return {'success': false, 'message': 'Google sign-in cancelled'};
       }
@@ -415,7 +437,7 @@ class AuthService extends GetxService {
       await _firebaseAuth?.signOut().timeout(const Duration(seconds: 2));
     } catch (_) {}
     try {
-      await _googleSignIn.signOut().timeout(const Duration(seconds: 2));
+      await _googleSignInClient?.signOut().timeout(const Duration(seconds: 2));
     } catch (_) {}
 
     await _session.clearLocalSession();

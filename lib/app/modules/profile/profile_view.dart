@@ -369,13 +369,19 @@ class ProfileView extends GetView<ProfileController> {
 
   Widget _card(AppPalette palette, {required Widget child}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: palette.surface,
         borderRadius: BorderRadius.circular(18),
         boxShadow: AppColors.softShadow(Brightness.light),
       ),
-      child: child,
+      child: Material(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: child,
+        ),
+      ),
     );
   }
 
