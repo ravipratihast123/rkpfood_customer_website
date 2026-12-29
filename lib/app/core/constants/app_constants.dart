@@ -1,5 +1,6 @@
 class AppConstants {
   static const String appName = 'R.K.P Food Pvt Ltd';
+  static const String supportEmail = 'support@email.ravi.com';
   static const String currency = '₹';
   static const int paginationLimit = 20;
   static const int maxPaginationLimit = 100;

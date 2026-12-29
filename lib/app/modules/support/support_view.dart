@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import '../../core/constants/app_constants.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/shimmer_loading.dart';
 import 'support_controller.dart';
@@ -23,10 +24,33 @@ class SupportView extends GetView<SupportController> {
             ],
           ),
         ),
-        body: TabBarView(
+        body: Column(
           children: [
-            _buildTicketsList(),
-            _buildCreateTicketForm(),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              color: AppColors.primary.withValues(alpha: 0.06),
+              child: const Row(
+                children: [
+                  Icon(Icons.email_outlined, size: 18, color: AppColors.primary),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Support email: ${AppConstants.supportEmail}',
+                      style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _buildTicketsList(),
+                  _buildCreateTicketForm(),
+                ],
+              ),
+            ),
           ],
         ),
       ),

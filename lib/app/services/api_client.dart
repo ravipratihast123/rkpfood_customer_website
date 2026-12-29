@@ -136,6 +136,21 @@ class _AuthInterceptor extends Interceptor {
     final statusCode = err.response?.statusCode;
     final alreadyRetried = err.requestOptions.extra['authRetried'] == true;
     final hostRetried = err.requestOptions.extra['hostRetried'] == true;
+    final retried5xx = err.requestOptions.extra['retried5xx'] == true;
+
+    // Render free instances can return a transient 502/503/504 while waking up.
+    // Retry once after a short delay before surfacing the Dio error.
+    if (!retried5xx &&
+        (statusCode == 502 || statusCode == 503 || statusCode == 504)) {
+      err.requestOptions.extra['retried5xx'] = true;
+      await Future.delayed(const Duration(seconds: 2));
+      try {
+        final retryResponse = await _dio.fetch(err.requestOptions);
+        return handler.resolve(retryResponse);
+      } catch (_) {
+        // Fall through to the normal error handling below.
+      }
+    }
 
     // On Android emulators where SLIRP IPv4 (10.0.2.2) drops ("Network is unreachable",
     // errno 101) while `adb reverse tcp:5000 tcp:5000` is active, fail over cleanly to
