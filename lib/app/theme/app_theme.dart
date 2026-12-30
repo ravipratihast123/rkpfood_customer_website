@@ -195,7 +195,7 @@ class AppTheme {
           disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.35),
           disabledForegroundColor: Colors.white70,
           elevation: 0,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(_radiusField),
@@ -210,7 +210,7 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
           backgroundColor: palette.surface,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           side: BorderSide(color: palette.border),
           shape: RoundedRectangleBorder(
