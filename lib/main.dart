@@ -122,8 +122,8 @@ class MyApp extends StatelessWidget {
           page: () => const AdaptiveUnknownRouteView(),
         ),
         initialBinding: InitialBinding(),
-        defaultTransition: Transition.cupertino,
-        transitionDuration: const Duration(milliseconds: 300),
+        defaultTransition: kIsWeb ? Transition.fadeIn : Transition.cupertino,
+        transitionDuration: const Duration(milliseconds: 260),
       ),
     );
   }

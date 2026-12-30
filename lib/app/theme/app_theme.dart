@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
+import 'app_design.dart';
 
 class AppTheme {
-  static const _radiusCard = 20.0;
-  static const _radiusField = 16.0;
+  static const _radiusCard = AppRadius.xl;
+  static const _radiusField = AppRadius.md;
 
   static ThemeData get lightTheme => _build(Brightness.light, AppPalette.light);
   static ThemeData get darkTheme => _build(Brightness.dark, AppPalette.dark);
@@ -161,6 +162,17 @@ class AppTheme {
           side: BorderSide(color: palette.border),
         ),
       ),
+      tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 500),
+        decoration: BoxDecoration(
+          color: isDark ? palette.surfaceAlt : const Color(0xFF0F172A),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        textStyle: textTheme.bodySmall?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       dividerTheme: DividerThemeData(
         color: palette.border,
         thickness: 1,
@@ -212,7 +224,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: palette.surface,
+        fillColor: palette.surfaceAlt,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         hintStyle: textTheme.bodyMedium?.copyWith(color: palette.textHint),
@@ -276,23 +288,27 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        elevation: 6,
         backgroundColor:
             isDark ? const Color(0xFF232838) : const Color(0xFF0F172A),
         contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        actionTextColor: AppColors.secondary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         insetPadding: const EdgeInsets.all(16),
       ),
       bottomSheetTheme: BottomSheetThemeData(
+        elevation: 0,
+        showDragHandle: true,
+        dragHandleColor: palette.border,
         backgroundColor: palette.surface,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.sheet),
       ),
       dialogTheme: DialogThemeData(
+        elevation: 0,
         backgroundColor: palette.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.dialog),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: AppColors.primary,

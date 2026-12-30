@@ -763,8 +763,17 @@ class _AvailableCouponsSheet extends StatelessWidget {
               Flexible(
                 child: controller.isLoadingCoupons.value && list.isEmpty
                     ? const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 36),
-                        child: Center(child: CircularProgressIndicator()),
+                        padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ShimmerBox(height: 54, radius: 12),
+                            SizedBox(height: 10),
+                            ShimmerBox(height: 54, radius: 12),
+                            SizedBox(height: 10),
+                            ShimmerBox(height: 54, radius: 12),
+                          ],
+                        ),
                       )
                     : list.isEmpty
                         ? const Padding(

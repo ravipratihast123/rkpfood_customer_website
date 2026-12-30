@@ -7,11 +7,20 @@ import '../../../data/models/product_model.dart';
 import '../../cart/cart_controller.dart';
 import 'web_theme.dart';
 
-/// Product tile for the Flutter Web grids.
-class WebProductCard extends StatelessWidget {
+/// Product tile for the Flutter Web grids with a smooth desktop hover lift.
+class WebProductCard extends StatefulWidget {
   const WebProductCard({super.key, required this.product});
 
   final ProductModel product;
+
+  @override
+  State<WebProductCard> createState() => _WebProductCardState();
+}
+
+class _WebProductCardState extends State<WebProductCard> {
+  bool _hovered = false;
+
+  ProductModel get product => widget.product;
 
   CartController? get _cart =>
       Get.isRegistered<CartController>() ? Get.find<CartController>() : null;
@@ -38,13 +47,30 @@ class WebProductCard extends StatelessWidget {
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: _open,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 190),
+          curve: Curves.easeOutCubic,
+          transform: Matrix4.translationValues(0, _hovered ? -4 : 0, 0),
           decoration: BoxDecoration(
             color: WebColors.card,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: WebColors.line),
+            border: Border.all(
+              color: _hovered
+                  ? WebColors.indigo.withValues(alpha: 0.35)
+                  : WebColors.line,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A)
+                    .withValues(alpha: _hovered ? 0.13 : 0.04),
+                blurRadius: _hovered ? 26 : 12,
+                offset: Offset(0, _hovered ? 12 : 4),
+              ),
+            ],
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
