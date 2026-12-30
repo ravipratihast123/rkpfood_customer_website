@@ -16,6 +16,7 @@ class CategoriesView extends GetView<CategoriesController> {
     final palette = context.palette;
 
     return Scaffold(
+      backgroundColor: palette.background,
       appBar: AppBar(title: const Text('Categories')),
       body: Obx(() {
         if (controller.isLoading.value) return const ShimmerListLoading();
@@ -34,9 +35,12 @@ class CategoriesView extends GetView<CategoriesController> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 104,
+              width: 110,
               child: Container(
-                color: palette.surface,
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  border: Border(right: BorderSide(color: palette.border)),
+                ),
                 child: ListView.builder(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   itemCount: controller.categories.length,
@@ -48,30 +52,34 @@ class CategoriesView extends GetView<CategoriesController> {
                       return InkWell(
                         onTap: () => controller.selectCategory(category),
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutCubic,
+                          margin: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           padding: const EdgeInsets.symmetric(
-                              vertical: 14, horizontal: 8),
+                              vertical: 12, horizontal: 6),
                           decoration: BoxDecoration(
                             color: selected
-                                ? palette.background
+                                ? palette.primarySoft
                                 : Colors.transparent,
-                            border: Border(
-                              left: BorderSide(
-                                color: selected
-                                    ? AppColors.primary
-                                    : Colors.transparent,
-                                width: 3,
-                              ),
-                            ),
+                            borderRadius: BorderRadius.circular(16),
                           ),
                           child: Column(
                             children: [
                               Container(
-                                width: 46,
-                                height: 46,
+                                width: 48,
+                                height: 48,
                                 decoration: BoxDecoration(
-                                  color: palette.surfaceAlt,
-                                  borderRadius: BorderRadius.circular(14),
+                                  color: selected
+                                      ? palette.surface
+                                      : palette.surfaceAlt,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: selected
+                                        ? AppColors.primary
+                                            .withValues(alpha: 0.25)
+                                        : Colors.transparent,
+                                  ),
                                 ),
                                 clipBehavior: Clip.antiAlias,
                                 child: (category.image?.url?.isNotEmpty ??

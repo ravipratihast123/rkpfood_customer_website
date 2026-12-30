@@ -30,7 +30,7 @@ class OrderDetailView extends GetView<OrdersController> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Order Details'), centerTitle: true),
+      appBar: AppBar(title: const Text('Order Details')),
       body: Obx(() {
         if (controller.isLoadingDetail.value) {
           return const ShimmerListLoading(count: 8);

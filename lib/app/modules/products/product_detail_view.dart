@@ -19,13 +19,15 @@ import '../../widgets/shimmer_loading.dart';
 import '../compare/compare_controller.dart';
 import 'product_detail_controller.dart';
 
-/// Amazon-style product detail screen.
+/// Premium product detail screen.
 class ProductDetailView extends GetView<ProductDetailController> {
   const ProductDetailView({super.key});
 
-  static const Color _link = Color(0xFF007185);
-  static const Color _addToCartYellow = Color(0xFFFFD814);
-  static const Color _buyNowOrange = Color(0xFFFFA41C);
+  // Brand tokens kept as named constants so the whole screen stays in sync
+  // with the premium indigo palette.
+  static const Color _link = AppColors.primary;
+  static const Color _addToCartYellow = AppColors.primary;
+  static const Color _buyNowOrange = AppColors.secondary;
   static const double _maxContentWidth = 1240;
 
   @override
@@ -352,16 +354,17 @@ class ProductDetailView extends GetView<ProductDetailController> {
                         height: 58,
                         padding: const EdgeInsets.all(2),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
+                          color: palette.surfaceAlt,
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: active
                                 ? _link
                                 : palette.border,
-                            width: active ? 2 : 1,
+                            width: active ? 2 : 1.6,
                           ),
                         ),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(5),
+                          borderRadius: BorderRadius.circular(9),
                           child: CachedNetworkImage(
                             imageUrl: images[index],
                             fit: BoxFit.cover,
@@ -402,11 +405,12 @@ class ProductDetailView extends GetView<ProductDetailController> {
     final freeDelivery = product.price >= 50000;
 
     return Container(
-      padding: EdgeInsets.all(wide ? 20 : 14),
+      padding: EdgeInsets.all(wide ? 22 : 16),
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: palette.border),
+        boxShadow: AppColors.softShadow(Theme.of(context).brightness),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -473,7 +477,7 @@ class ProductDetailView extends GetView<ProductDetailController> {
                   itemSize: 16,
                   unratedColor: palette.border,
                   itemBuilder: (_, __) =>
-                      const Icon(Icons.star_rounded, color: Color(0xFFFFA41C)),
+                      const Icon(Icons.star_rounded, color: AppColors.starFilled),
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -667,10 +671,10 @@ class ProductDetailView extends GetView<ProductDetailController> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 1),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
                       child: Icon(Icons.local_shipping_outlined,
-                          size: 17, color: Color(0xFF0F1111)),
+                          size: 17, color: palette.textPrimary),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -686,9 +690,9 @@ class ProductDetailView extends GetView<ProductDetailController> {
                               text: freeDelivery
                                   ? 'FREE delivery '
                                   : 'Delivery: ₹49 ',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F1111),
+                                color: palette.textPrimary,
                               ),
                             ),
                             const TextSpan(text: 'in 3-5 days. '),
@@ -711,8 +715,8 @@ class ProductDetailView extends GetView<ProductDetailController> {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      const Icon(Icons.storefront_outlined,
-                          size: 17, color: Color(0xFF0F1111)),
+                      Icon(Icons.storefront_outlined,
+                          size: 17, color: palette.textPrimary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text.rich(
@@ -753,10 +757,10 @@ class ProductDetailView extends GetView<ProductDetailController> {
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _addToCartYellow,
-                        foregroundColor: const Color(0xFF0F1111),
+                        foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(22)),
+                            borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: controller.isAddingToCart.value
                           ? null
@@ -779,10 +783,10 @@ class ProductDetailView extends GetView<ProductDetailController> {
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _buyNowOrange,
-                        foregroundColor: const Color(0xFF0F1111),
+                        foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(22)),
+                            borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: controller.buyNow,
                       icon: const Icon(Icons.bolt_rounded, size: 19),
@@ -1094,7 +1098,7 @@ class ProductDetailView extends GetView<ProductDetailController> {
                       const Padding(
                         padding: EdgeInsets.only(top: 6),
                         child: Icon(Icons.circle,
-                            size: 5, color: Color(0xFF0F1111)),
+                            size: 5, color: AppColors.textSecondary),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -1283,7 +1287,7 @@ class ProductDetailView extends GetView<ProductDetailController> {
                   itemSize: 18,
                   unratedColor: palette.border,
                   itemBuilder: (_, __) =>
-                      const Icon(Icons.star_rounded, color: Color(0xFFFFA41C)),
+                      const Icon(Icons.star_rounded, color: AppColors.starFilled),
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -1346,7 +1350,7 @@ class ProductDetailView extends GetView<ProductDetailController> {
                             unratedColor: palette.border,
                             itemBuilder: (_, __) => const Icon(
                                 Icons.star_rounded,
-                                color: Color(0xFFFFA41C)),
+                                color: AppColors.starFilled),
                           ),
                         ],
                       ),
@@ -1460,10 +1464,10 @@ class ProductDetailView extends GetView<ProductDetailController> {
         child: ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
             backgroundColor: _addToCartYellow,
-            foregroundColor: const Color(0xFF0F1111),
+            foregroundColor: Colors.white,
             elevation: 0,
             shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           onPressed: busy ? null : controller.toggleStockAlert,
           icon: busy
@@ -1515,10 +1519,10 @@ class ProductDetailView extends GetView<ProductDetailController> {
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _addToCartYellow,
-                        foregroundColor: const Color(0xFF0F1111),
+                        foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(22)),
+                            borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: controller.isAddingToCart.value
                           ? null
@@ -1545,10 +1549,10 @@ class ProductDetailView extends GetView<ProductDetailController> {
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _buyNowOrange,
-                    foregroundColor: const Color(0xFF0F1111),
+                    foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(22)),
+                        borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: controller.buyNow,
                   icon: const Icon(Icons.bolt_rounded, size: 18),

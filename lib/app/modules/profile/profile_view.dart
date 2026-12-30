@@ -24,7 +24,11 @@ class ProfileView extends GetView<ProfileController> {
               backgroundColor: AppColors.primary,
               flexibleSpace: FlexibleSpaceBar(
                 background: Container(
+                  clipBehavior: Clip.antiAlias,
                   decoration: const BoxDecoration(
+                    borderRadius: BorderRadius.vertical(
+                      bottom: Radius.circular(28),
+                    ),
                     gradient: LinearGradient(
                       colors: [AppColors.primary, AppColors.primaryDark],
                       begin: Alignment.topLeft,
@@ -368,14 +372,17 @@ class ProfileView extends GetView<ProfileController> {
   }
 
   Widget _card(AppPalette palette, {required Widget child}) {
+    final brightness = palette.background.computeLuminance() < 0.5
+        ? Brightness.dark
+        : Brightness.light;
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: AppColors.softShadow(Brightness.light),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: AppColors.softShadow(brightness),
       ),
       child: Material(
         color: palette.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),

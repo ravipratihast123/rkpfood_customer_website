@@ -25,8 +25,9 @@ class OrderTrackingView extends GetView<OrderTrackingController> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       appBar: AppBar(
         titleSpacing: 0,
         title: Obx(() {

@@ -1,61 +1,89 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_design.dart';
 import '../../widgets/app_lottie_widgets.dart';
 import '../../widgets/shimmer_loading.dart';
 import 'orders_controller.dart';
 
+/// Order history with premium filter pills and elevated order cards.
 class OrdersView extends GetView<OrdersController> {
   const OrdersView({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Scaffold(
-      appBar: AppBar(title: const Text('My Orders'), centerTitle: true),
+      backgroundColor: palette.background,
+      appBar: AppBar(title: const Text('My Orders')),
       body: Column(
         children: [
-          // Status filter chips
-          _buildStatusFilter(),
-          // Orders list
-          Expanded(child: _buildOrdersList()),
+          _buildStatusFilter(context),
+          Expanded(child: _buildOrdersList(context)),
         ],
       ),
     );
   }
 
-  Widget _buildStatusFilter() {
+  Widget _buildStatusFilter(BuildContext context) {
+    final palette = context.palette;
     return SizedBox(
-      height: 50,
-      child: Obx(() => ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        itemCount: controller.statusFilters.length,
-        itemBuilder: (context, index) {
-          final status = controller.statusFilters[index];
-          final isSelected = controller.selectedStatus.value == status;
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilterChip(
-              label: Text(controller.getStatusLabel(status)),
-              selected: isSelected,
-              onSelected: (_) => controller.filterByStatus(status),
-              selectedColor: AppColors.primary.withValues(alpha: 0.15),
-              checkmarkColor: AppColors.primary,
-              labelStyle: TextStyle(
-                color: isSelected ? AppColors.primary : AppColors.textSecondary,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                fontSize: 12,
+      height: 54,
+      child: Obx(
+        () => ListView.builder(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          itemCount: controller.statusFilters.length,
+          itemBuilder: (context, index) {
+            final status = controller.statusFilters[index];
+            final isSelected = controller.selectedStatus.value == status;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  onTap: () => controller.filterByStatus(status),
+                  child: AnimatedContainer(
+                    duration: AppDurations.normal,
+                    curve: AppDurations.curve,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected ? AppColors.primary : palette.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(
+                        color: isSelected ? AppColors.primary : palette.border,
+                      ),
+                      boxShadow: isSelected
+                          ? AppShadows.card(Theme.of(context).brightness)
+                          : null,
+                    ),
+                    child: Text(
+                      controller.getStatusLabel(status),
+                      style: TextStyle(
+                        color: isSelected ? Colors.white : palette.textSecondary,
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w500,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          );
-        },
-      )),
+            );
+          },
+        ),
+      ),
     );
   }
 
-  Widget _buildOrdersList() {
+  Widget _buildOrdersList(BuildContext context) {
     return Obx(() {
       if (controller.isLoading.value) {
         return const ShimmerListLoading(count: 5);
@@ -82,8 +110,9 @@ class OrdersView extends GetView<OrdersController> {
             return false;
           },
           child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: controller.orders.length + (controller.hasMore.value ? 1 : 0),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+            itemCount:
+                controller.orders.length + (controller.hasMore.value ? 1 : 0),
             itemBuilder: (context, index) {
               if (index == controller.orders.length) {
                 return const Center(
@@ -93,7 +122,7 @@ class OrdersView extends GetView<OrdersController> {
                   ),
                 );
               }
-              return _buildOrderCard(controller.orders[index]);
+              return _buildOrderCard(context, controller.orders[index]);
             },
           ),
         ),
@@ -101,107 +130,165 @@ class OrdersView extends GetView<OrdersController> {
     });
   }
 
-  Widget _buildOrderCard(order) {
+  Widget _buildOrderCard(BuildContext context, dynamic order) {
+    final palette = context.palette;
+    final brightness = Theme.of(context).brightness;
     final dateStr = order.createdAt != null
         ? DateFormat('dd MMM yyyy, hh:mm a').format(order.createdAt!)
         : 'N/A';
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: InkWell(
-        onTap: () => controller.goToOrderDetail(order.id!),
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Order header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Order #${order.orderId ?? order.id?.substring(0, 8) ?? ''}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: palette.border),
+        boxShadow: AppColors.softShadow(brightness),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => controller.goToOrderDetail(order.id!),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Order #${order.orderId ?? order.id?.substring(0, 8) ?? ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          color: palette.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _buildStatusBadge(order.status),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  dateStr,
+                  style: TextStyle(
+                    color: palette.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Divider(height: 1, color: palette.border),
+                const SizedBox(height: 14),
+                ...order.items.take(3).map<Widget>(
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: item.productImage != null
+                              ? Image.network(
+                                  item.productImage!,
+                                  width: 52,
+                                  height: 52,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    width: 52,
+                                    height: 52,
+                                    color: palette.surfaceAlt,
+                                    child: Icon(
+                                      Icons.image_not_supported_outlined,
+                                      size: 20,
+                                      color: palette.textHint,
+                                    ),
+                                  ),
+                                )
+                              : Container(
+                                  width: 52,
+                                  height: 52,
+                                  color: palette.surfaceAlt,
+                                  child: Icon(
+                                    Icons.shopping_bag_outlined,
+                                    size: 20,
+                                    color: palette.textHint,
+                                  ),
+                                ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.productName ?? 'Product',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Qty: ${item.quantity} × ${AppConstants.currency}${item.priceInRupees.toStringAsFixed(0)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: palette.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  _buildStatusBadge(order.status),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(dateStr, style: const TextStyle(
-                color: AppColors.textSecondary, fontSize: 12,
-              )),
-              const Divider(height: 20),
-              // Items preview
-              ...order.items.take(3).map<Widget>((item) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: item.productImage != null
-                          ? Image.network(item.productImage!, width: 48, height: 48, fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
-                                width: 48, height: 48,
-                                color: AppColors.inputFill,
-                                child: const Icon(Icons.image_not_supported, size: 20),
-                              ))
-                          : Container(
-                              width: 48, height: 48,
-                              color: AppColors.inputFill,
-                              child: const Icon(Icons.shopping_bag, size: 20),
-                            ),
+                ),
+                if (order.items.length > 3)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '+${order.items.length - 3} more item(s)',
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.productName ?? 'Product',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                          ),
-                          Text(
-                            'Qty: ${item.quantity} × ${AppConstants.currency}${item.priceInRupees.toStringAsFixed(0)}',
-                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                          ),
-                        ],
+                  ),
+                const SizedBox(height: 6),
+                Divider(height: 1, color: palette.border),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Total',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                    Text(
+                      '${AppConstants.currency}${order.totalInRupees.toStringAsFixed(0)}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 17,
+                        color: AppColors.primary,
                       ),
                     ),
                   ],
                 ),
-              )),
-              if (order.items.length > 3)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '+${order.items.length - 3} more item(s)',
-                    style: const TextStyle(color: AppColors.primary, fontSize: 12),
-                  ),
-                ),
-              const Divider(height: 20),
-              // Total
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Total', style: TextStyle(fontWeight: FontWeight.w600)),
-                  Text(
-                    '${AppConstants.currency}${order.totalInRupees.toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -209,23 +296,23 @@ class OrdersView extends GetView<OrdersController> {
   }
 
   Widget _buildStatusBadge(String status) {
+    final color = controller.getStatusColor(status);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: controller.getStatusColor(status).withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(controller.getStatusIcon(status),
-              size: 14, color: controller.getStatusColor(status)),
+          Icon(controller.getStatusIcon(status), size: 14, color: color),
           const SizedBox(width: 4),
           Text(
             controller.getStatusLabel(status),
             style: TextStyle(
-              color: controller.getStatusColor(status),
-              fontWeight: FontWeight.w600,
+              color: color,
+              fontWeight: FontWeight.w700,
               fontSize: 11,
             ),
           ),
