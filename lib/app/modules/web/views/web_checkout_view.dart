@@ -40,9 +40,9 @@ class WebCheckoutView extends GetView<CheckoutController> {
                   title: 'Checkout',
                   subtitle: 'Confirm your address, payment and order summary',
                 ),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final stacked = constraints.maxWidth < 940;
+                WebResponsiveBuilder(
+                  builder: (context, maxWidth) {
+                    final stacked = maxWidth < 940;
                     final left = Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

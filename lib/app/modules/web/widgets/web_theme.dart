@@ -36,6 +36,28 @@ class WebBreakpoints {
     if (width >= 1024) return 1180;
     return width - 40;
   }
+
+  /// Width available inside [WebContainer] at the current window size.
+  static double contentWidth(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final capped = width > 1360 ? 1360.0 : width;
+    return capped - pagePadding(context, width) * 2;
+  }
+}
+
+/// Runs [builder] with the current website content width.
+///
+/// Uses [MediaQuery] instead of [LayoutBuilder] so the callback runs during
+/// build, not during layout (avoids re-entrant layout with GetX Obx updates).
+class WebResponsiveBuilder extends StatelessWidget {
+  const WebResponsiveBuilder({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, double maxWidth) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    return builder(context, WebBreakpoints.contentWidth(context));
+  }
 }
 
 /// Centered page content with consistent side padding.

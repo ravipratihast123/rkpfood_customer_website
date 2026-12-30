@@ -96,9 +96,9 @@ class WebAccountView extends GetView<ProfileController> {
                   title: 'My Account',
                   subtitle: 'Manage your profile, orders and preferences',
                 ),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final stacked = constraints.maxWidth < 860;
+                WebResponsiveBuilder(
+                  builder: (context, maxWidth) {
+                    final stacked = maxWidth < 860;
                     final sideNav = _AccountNav();
                     final content = Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

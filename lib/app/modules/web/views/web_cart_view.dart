@@ -86,9 +86,9 @@ class WebCartView extends GetView<CartController> {
                 title: 'Shopping cart',
                 subtitle: 'Review your items before checkout',
               ),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final stacked = constraints.maxWidth < 900;
+              WebResponsiveBuilder(
+                builder: (context, maxWidth) {
+                  final stacked = maxWidth < 900;
                   final itemsPanel = Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

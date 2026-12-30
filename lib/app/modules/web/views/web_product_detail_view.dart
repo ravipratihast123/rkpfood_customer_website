@@ -92,9 +92,9 @@ class _WebProductDetailViewState extends State<WebProductDetailView> {
             ),
             WebContainer(
               padding: const EdgeInsets.only(top: 8, bottom: 20),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final stacked = constraints.maxWidth < 820;
+              child: WebResponsiveBuilder(
+                builder: (context, maxWidth) {
+                  final stacked = maxWidth < 820;
                   final gallery = _Gallery(product: product);
                   final info = _BuyBox(
                     product: product,
@@ -140,11 +140,11 @@ class _WebProductDetailViewState extends State<WebProductDetailView> {
                       title: 'You may also like',
                       subtitle: 'More products from the same category',
                     ),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final columns = constraints.maxWidth >= 1100
+                    WebResponsiveBuilder(
+                      builder: (context, maxWidth) {
+                        final columns = maxWidth >= 1100
                             ? 4
-                            : constraints.maxWidth >= 820
+                            : maxWidth >= 820
                                 ? 3
                                 : 2;
                         return GridView.builder(
@@ -726,9 +726,9 @@ class _DetailsSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 900;
+    return WebResponsiveBuilder(
+      builder: (context, maxWidth) {
+        final wide = maxWidth >= 900;
         final descriptionPanel = WebPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
