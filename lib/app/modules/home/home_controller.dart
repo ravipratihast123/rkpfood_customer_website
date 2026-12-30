@@ -13,6 +13,7 @@ import '../../data/repositories/banner_repository.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../data/repositories/product_repository.dart';
 import '../../services/connectivity_service.dart';
+import '../../services/session_manager.dart' show SessionManager;
 import '../../services/realtime_service.dart';
 import '../../services/storage_service.dart';
 
@@ -226,6 +227,15 @@ class HomeController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> loadDeliveryAddress() async {
+    // A signed-out visitor (for example the website home page) has no
+    // addresses. Calling the API without a session returns 401 and triggers a
+    // forced logout redirect, so skip the lookup instead.
+    if (Get.isRegistered<SessionManager>() &&
+        !Get.find<SessionManager>().hasActiveSession) {
+      deliveryLabel.value = 'Select delivery location';
+      deliveryAddressId.value = null;
+      return;
+    }
     try {
       final addresses = await _addressRepo.getAddresses();
       if (addresses.isEmpty) {

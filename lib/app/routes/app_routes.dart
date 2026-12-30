@@ -1,4 +1,12 @@
 abstract class AppRoutes {
+  // Website routes (Flutter Web)
+  static const webHome = '/';
+  static const products = '/products';
+  static const product = '/product/:id';
+  static const account = '/account';
+  static const orderDetails = '/order-details/:id';
+  static const notFound = '/404';
+
   static const splash = '/splash';
   static const onboarding = '/onboarding';
   static const login = '/login';

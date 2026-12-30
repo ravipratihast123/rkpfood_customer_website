@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import '../data/repositories/auth_repository.dart';
+import '../modules/web/controllers/web_shell_controller.dart';
 import '../modules/auth/auth_controller.dart';
 import '../modules/cart/cart_controller.dart';
 import '../modules/wishlist/wishlist_controller.dart';
@@ -66,6 +68,11 @@ class InitialBinding extends Bindings {
     }
     if (!Get.isRegistered<CompareController>()) {
       Get.put(CompareController(), permanent: true);
+    }
+
+    // Website header / mega menu state (Flutter Web only).
+    if (kIsWeb && !Get.isRegistered<WebShellController>()) {
+      Get.put(WebShellController(), permanent: true);
     }
   }
 }

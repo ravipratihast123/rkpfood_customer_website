@@ -12,30 +12,28 @@ import '../modules/onboarding/onboarding_view.dart';
 
 // Auth
 import '../modules/auth/login/login_binding.dart';
-import '../modules/auth/login/login_view.dart';
 import '../modules/auth/register/register_binding.dart';
-import '../modules/auth/register/register_view.dart';
 import '../modules/auth/forgot_password/forgot_password_binding.dart';
 import '../modules/auth/forgot_password/forgot_password_view.dart';
 
+// Adaptive (mobile UI on mobile, website UI on Flutter Web)
+import '../modules/web/adaptive_views.dart';
+import '../modules/web/views/web_not_found_view.dart';
+import '../modules/web/bindings/web_checkout_binding.dart';
+
 // Main
 import '../modules/main/main_binding.dart';
-import '../modules/main/main_view.dart';
 
 // Home
 import '../modules/home/home_binding.dart';
-import '../modules/home/home_view.dart';
 
 // Categories
 import '../modules/categories/categories_binding.dart';
-import '../modules/categories/categories_view.dart';
 import '../modules/categories/subcategories_view.dart';
 
 // Products
 import '../modules/products/product_listing_binding.dart';
-import '../modules/products/product_listing_view.dart';
 import '../modules/products/product_detail_binding.dart';
-import '../modules/products/product_detail_view.dart';
 
 // Search
 import '../modules/search/search_binding.dart';
@@ -51,27 +49,20 @@ import '../modules/wishlist/wishlist_view.dart';
 
 // Cart
 import '../modules/cart/cart_binding.dart';
-import '../modules/cart/cart_view.dart';
 
 // Address
 import '../modules/address/address_binding.dart';
 import '../modules/address/address_view.dart';
 import '../modules/address/add_address_view.dart';
 
-// Checkout
-import '../modules/checkout/checkout_binding.dart';
-import '../modules/checkout/checkout_view.dart';
-
 // Orders
 import '../modules/orders/orders_binding.dart';
-import '../modules/orders/orders_view.dart';
+import '../modules/orders/order_success_view.dart';
 import '../modules/wallet/wallet_view.dart';
 import '../modules/wallet/wallet_binding.dart';
 import '../modules/scratch/scratch_win_view.dart';
 import '../modules/compare/compare_view.dart';
 import '../modules/compare/compare_binding.dart';
-import '../modules/orders/order_detail_view.dart';
-import '../modules/orders/order_success_view.dart';
 import '../modules/tracking/order_tracking_binding.dart';
 import '../modules/tracking/order_tracking_view.dart';
 
@@ -82,7 +73,6 @@ import '../modules/reviews/reviews_view.dart';
 
 // Profile
 import '../modules/profile/profile_binding.dart';
-import '../modules/profile/profile_view.dart';
 import '../modules/profile/edit_profile_view.dart';
 
 // Notifications
@@ -99,6 +89,19 @@ class AppPages {
   static const initial = AppRoutes.splash;
 
   static final routes = <GetPage>[
+    // ── Website home (Flutter Web) ──────────────────────────────────────
+    GetPage(
+      name: AppRoutes.webHome,
+      page: () => const AdaptiveMainView(),
+      binding: MainBinding(),
+      middlewares: [WebUnknownPathMiddleware()],
+    ),
+    // Website 404 page for unknown browser URLs.
+    GetPage(
+      name: '/404',
+      page: () => const WebNotFoundView(),
+    ),
+
     // ── Splash ──────────────────────────────────────────────────────────
     GetPage(
       name: AppRoutes.splash,
@@ -116,12 +119,12 @@ class AppPages {
     // ── Auth ────────────────────────────────────────────────────────────
     GetPage(
       name: AppRoutes.login,
-      page: () => const LoginView(),
+      page: () => const AdaptiveLoginView(),
       binding: LoginBinding(),
     ),
     GetPage(
       name: AppRoutes.register,
-      page: () => const RegisterView(),
+      page: () => const AdaptiveRegisterView(),
       binding: RegisterBinding(),
     ),
     GetPage(
@@ -130,24 +133,24 @@ class AppPages {
       binding: ForgotPasswordBinding(),
     ),
 
-    // ── Main (bottom nav shell) ─────────────────────────────────────────
+    // ── Main (bottom nav shell on mobile, website home on web) ──────────
     GetPage(
       name: AppRoutes.main,
-      page: () => const MainView(),
+      page: () => const AdaptiveMainView(),
       binding: MainBinding(),
     ),
 
     // ── Home ────────────────────────────────────────────────────────────
     GetPage(
       name: AppRoutes.home,
-      page: () => const HomeView(),
+      page: () => const AdaptiveHomeView(),
       binding: HomeBinding(),
     ),
 
     // ── Categories ──────────────────────────────────────────────────────
     GetPage(
       name: AppRoutes.categories,
-      page: () => const CategoriesView(),
+      page: () => const AdaptiveCategoriesView(),
       binding: CategoriesBinding(),
     ),
     GetPage(
@@ -159,12 +162,24 @@ class AppPages {
     // ── Products ────────────────────────────────────────────────────────
     GetPage(
       name: AppRoutes.productListing,
-      page: () => const ProductListingView(),
+      page: () => const AdaptiveProductListingView(),
+      binding: ProductListingBinding(),
+    ),
+    // Website product listing URL: /products?categoryId=...&search=...
+    GetPage(
+      name: AppRoutes.products,
+      page: () => const AdaptiveProductListingView(),
       binding: ProductListingBinding(),
     ),
     GetPage(
       name: AppRoutes.productDetail,
-      page: () => const ProductDetailView(),
+      page: () => const AdaptiveProductDetailView(),
+      binding: ProductDetailBinding(),
+    ),
+    // Website product details URL: /product/:id
+    GetPage(
+      name: AppRoutes.product,
+      page: () => const AdaptiveProductDetailView(),
       binding: ProductDetailBinding(),
     ),
 
@@ -192,7 +207,7 @@ class AppPages {
     // ── Cart ────────────────────────────────────────────────────────────
     GetPage(
       name: AppRoutes.cart,
-      page: () => const CartView(),
+      page: () => const AdaptiveCartView(),
       binding: CartBinding(),
     ),
 
@@ -211,19 +226,25 @@ class AppPages {
     // ── Checkout ────────────────────────────────────────────────────────
     GetPage(
       name: AppRoutes.checkout,
-      page: () => const CheckoutView(),
-      binding: CheckoutBinding(),
+      page: () => const AdaptiveCheckoutView(),
+      binding: WebCheckoutBinding(),
     ),
 
     // ── Orders ──────────────────────────────────────────────────────────
     GetPage(
       name: AppRoutes.orders,
-      page: () => const OrdersView(),
+      page: () => const AdaptiveOrdersView(),
       binding: OrdersBinding(),
     ),
     GetPage(
       name: AppRoutes.orderDetail,
-      page: () => const OrderDetailView(),
+      page: () => const AdaptiveOrderDetailView(),
+      binding: OrdersBinding(),
+    ),
+    // Website order details URL: /order-details/:id
+    GetPage(
+      name: AppRoutes.orderDetails,
+      page: () => const AdaptiveOrderDetailView(),
       binding: OrdersBinding(),
     ),
     GetPage(
@@ -249,10 +270,15 @@ class AppPages {
       binding: AddReviewBinding(),
     ),
 
-    // ── Profile ─────────────────────────────────────────────────────────
+    // ── Account / Profile ───────────────────────────────────────────────
+    GetPage(
+      name: AppRoutes.account,
+      page: () => const AdaptiveProfileView(),
+      binding: ProfileBinding(),
+    ),
     GetPage(
       name: AppRoutes.profile,
-      page: () => const ProfileView(),
+      page: () => const AdaptiveProfileView(),
       binding: ProfileBinding(),
     ),
     GetPage(

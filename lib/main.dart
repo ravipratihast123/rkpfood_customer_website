@@ -9,9 +9,11 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'firebase_options.dart';
 
 import 'app/services/notification_service.dart';
+import 'app/core/utils/url_strategy.dart';
 
 import 'app/routes/app_pages.dart';
-import 'app/modules/splash/splash_view.dart';
+import 'app/routes/app_routes.dart';
+import 'app/modules/web/adaptive_views.dart';
 import 'app/theme/app_theme.dart';
 import 'app/bindings/initial_binding.dart';
 import 'app/services/secure_storage_service.dart';
@@ -71,6 +73,9 @@ void main() async {
     ),
   );
 
+  // Clean browser URLs on Flutter Web; no-op on mobile.
+  configureWebUrlStrategy();
+
   // Initialize core storage services safely before UI boots
   if (!Get.isRegistered<SecureStorageService>()) {
     Get.put(SecureStorageService(), permanent: true);
@@ -98,7 +103,9 @@ class MyApp extends StatelessWidget {
 
     return Obx(
       () => GetMaterialApp(
-        title: 'R.K.P Food',
+        title: kIsWeb
+            ? 'R.K.P Food - Online Grocery & Daily Essentials Store'
+            : 'R.K.P Food',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
@@ -108,11 +115,11 @@ class MyApp extends StatelessWidget {
         translations: AppTranslations(),
         locale: _initialLocale(),
         fallbackLocale: const Locale('en', 'US'),
-        initialRoute: AppPages.initial,
+        initialRoute: kIsWeb ? AppRoutes.webHome : AppPages.initial,
         getPages: AppPages.routes,
         unknownRoute: GetPage(
           name: '/notfound',
-          page: () => const SplashView(),
+          page: () => const AdaptiveUnknownRouteView(),
         ),
         initialBinding: InitialBinding(),
         defaultTransition: Transition.cupertino,

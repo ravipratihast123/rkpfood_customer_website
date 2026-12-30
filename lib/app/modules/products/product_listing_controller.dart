@@ -53,14 +53,25 @@ class ProductListingController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    final args = Get.arguments as Map<String, dynamic>? ?? {};
-    categoryId = args['categoryId'];
-    subcategoryId = args['subcategoryId'];
-    brandId = args['brandId'];
-    sellerId = args['sellerId'];
-    searchQuery = args['search'];
-    title = args['title'] ?? 'Products';
-    if (args['sort'] != null) sortBy.value = args['sort'];
+    final rawArgs = Get.arguments;
+    final args = rawArgs is Map
+        ? Map<String, dynamic>.from(rawArgs)
+        : <String, dynamic>{};
+    // Named navigation passes arguments. A browser URL or refresh passes query
+    // parameters instead (for example /products?categoryId=...&sort=-price).
+    String? param(String key) {
+      final value = args[key] ?? Get.parameters[key];
+      final text = value?.toString().trim();
+      return (text == null || text.isEmpty) ? null : text;
+    }
+
+    categoryId = param('categoryId');
+    subcategoryId = param('subcategoryId');
+    brandId = param('brandId');
+    sellerId = param('sellerId');
+    searchQuery = param('search');
+    title = param('title') ?? 'Products';
+    sortBy.value = param('sort') ?? 'relevance';
     _listenToCatalog();
     loadFilterAttributes();
     loadProducts();
