@@ -1,7 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../core/utils/safe_snackbar.dart';
 import '../../data/repositories/review_repository.dart';
+import '../../routes/app_routes.dart';
+import '../../services/session_manager.dart';
 
 class AddReviewController extends GetxController {
   final ReviewRepository _reviewRepo = ReviewRepository();
@@ -59,12 +63,20 @@ class AddReviewController extends GetxController {
 
   Future<void> submitReview() async {
     if (productId == null) {
-      Get.snackbar('Error', 'Product not found', snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('Error', 'Product not found');
+      return;
+    }
+
+    final loggedIn = Get.isRegistered<SessionManager>() &&
+        Get.find<SessionManager>().hasActiveSession;
+    if (!loggedIn) {
+      showSafeSnackbar('Sign in required', 'Please sign in to review this product');
+      Get.toNamed(AppRoutes.login);
       return;
     }
 
     if (rating.value == 0) {
-      Get.snackbar('Error', 'Please select a rating', snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('Rating missing', 'Please select a rating');
       return;
     }
 
@@ -78,13 +90,19 @@ class AddReviewController extends GetxController {
         imagePaths: selectedImages.isEmpty ? null : selectedImages.toList(),
       );
 
+      showSafeSnackbar('Thank you', 'Review submitted successfully');
       Get.back(result: true);
-      Get.snackbar('Success', 'Review submitted successfully',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green.withValues(alpha: 0.1));
     } catch (e) {
-      Get.snackbar('Error', 'Failed to submit review',
-          snackPosition: SnackPosition.BOTTOM);
+      // Show the backend reason (for example: only delivered orders can be
+      // reviewed) instead of a generic failure message.
+      var message = 'Failed to submit review';
+      if (e is DioException) {
+        final data = e.response?.data;
+        if (data is Map && data['message'] != null) {
+          message = data['message'].toString();
+        }
+      }
+      showSafeSnackbar('Review not submitted', message);
     } finally {
       isSubmitting.value = false;
     }

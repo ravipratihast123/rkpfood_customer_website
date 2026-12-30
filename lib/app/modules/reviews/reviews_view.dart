@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import '../../data/models/order_model.dart';
 import '../../data/models/review_model.dart';
+import '../../data/repositories/order_repository.dart';
 import '../../data/repositories/review_repository.dart';
 import '../../core/utils/image_url.dart';
 import '../../routes/app_routes.dart';
+import '../../services/session_manager.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/shimmer_loading.dart';
 
@@ -19,9 +22,12 @@ class ReviewsView extends StatefulWidget {
 
 class _ReviewsViewState extends State<ReviewsView> {
   final ReviewRepository _reviewRepo = ReviewRepository();
+  final OrderRepository _orderRepo = OrderRepository();
 
   String? _productId;
   bool _isLoading = true;
+  bool _canReview = false;
+  String? _reviewOrderId;
   List<ReviewModel> _reviews = [];
   ReviewStats? _stats;
   String? _error;
@@ -36,6 +42,35 @@ class _ReviewsViewState extends State<ReviewsView> {
       _productId = args;
     }
     _loadReviews();
+    _checkCanReview();
+  }
+
+  /// A review needs a delivered order that contains this product.
+  /// This mirrors the server rule so the form opens only for eligible buyers.
+  Future<void> _checkCanReview() async {
+    final productId = _productId;
+    if (productId == null || productId.isEmpty) return;
+    final loggedIn = Get.isRegistered<SessionManager>() &&
+        Get.find<SessionManager>().hasActiveSession;
+    if (!loggedIn) return;
+    try {
+      final result = await _orderRepo.getOrders(status: 'delivered', limit: 50);
+      final orders = ((result['orders'] as List?) ?? const [])
+          .whereType<OrderModel>();
+      for (final order in orders) {
+        final matches = order.items.any((item) => item.productId == productId);
+        if (matches) {
+          if (!mounted) return;
+          setState(() {
+            _canReview = true;
+            _reviewOrderId = order.id;
+          });
+          return;
+        }
+      }
+    } catch (_) {
+      // Keep the button hidden when eligibility cannot be confirmed.
+    }
   }
 
   Future<void> _loadReviews() async {
@@ -76,7 +111,7 @@ class _ReviewsViewState extends State<ReviewsView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Customer Reviews'), centerTitle: true),
+      appBar: AppBar(title: const Text('Customer Reviews')),
       body: _isLoading
           ? const ShimmerListLoading(count: 6)
           : _error != null
@@ -104,12 +139,18 @@ class _ReviewsViewState extends State<ReviewsView> {
                     ],
                   ),
                 ),
-      floatingActionButton: (_productId != null && _productId!.isNotEmpty)
+      floatingActionButton: (_productId != null &&
+              _productId!.isNotEmpty &&
+              _canReview &&
+              _reviewOrderId != null)
           ? FloatingActionButton.extended(
               onPressed: () async {
                 final result = await Get.toNamed(
                   AppRoutes.addReview,
-                  arguments: {'productId': _productId},
+                  arguments: {
+                    'productId': _productId,
+                    'orderId': _reviewOrderId,
+                  },
                 );
                 if (result == true) {
                   _loadReviews();
