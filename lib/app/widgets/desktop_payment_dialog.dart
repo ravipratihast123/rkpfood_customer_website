@@ -35,6 +35,7 @@ Future<DesktopPaymentResult?> showDesktopPaymentDialog({
   required String razorpayOrderId,
   required num amountPaise,
   required String title,
+  Future<bool> Function(Uri uri)? openCheckout,
   required Future<Map<String, dynamic>> Function({required bool reconcile}) checkStatus,
 }) {
   return showDialog<DesktopPaymentResult>(
@@ -45,6 +46,7 @@ Future<DesktopPaymentResult?> showDesktopPaymentDialog({
       razorpayOrderId: razorpayOrderId,
       amountPaise: amountPaise,
       title: title,
+      openCheckout: openCheckout,
       checkStatus: checkStatus,
     ),
   );
@@ -65,6 +67,7 @@ class _DesktopPaymentDialog extends StatefulWidget {
   final String razorpayOrderId;
   final num amountPaise;
   final String title;
+  final Future<bool> Function(Uri uri)? openCheckout;
   final Future<Map<String, dynamic>> Function({required bool reconcile}) checkStatus;
 
   const _DesktopPaymentDialog({
@@ -72,6 +75,7 @@ class _DesktopPaymentDialog extends StatefulWidget {
     required this.razorpayOrderId,
     required this.amountPaise,
     required this.title,
+    this.openCheckout,
     required this.checkStatus,
   });
 
@@ -129,25 +133,30 @@ class _DesktopPaymentDialogState extends State<_DesktopPaymentDialog>
     }
 
     try {
-      final supported = await canLaunchUrl(uri!);
-      if (!supported) {
-        setState(() {
-          _phase = DesktopPaymentPhase.launchError;
-          _errorDetail =
-              'No default web browser was found to open the checkout page.';
-        });
-        return;
-      }
+      bool launched;
+      if (widget.openCheckout != null) {
+        launched = await widget.openCheckout!(uri!);
+      } else {
+        final supported = await canLaunchUrl(uri!);
+        if (!supported) {
+          setState(() {
+            _phase = DesktopPaymentPhase.launchError;
+            _errorDetail =
+                'No default web browser was found to open the checkout page.';
+          });
+          return;
+        }
 
-      final launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
+        launched = await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+        );
+      }
       if (!launched) {
         setState(() {
           _phase = DesktopPaymentPhase.launchError;
           _errorDetail =
-              'System declined to open the external browser for checkout.';
+              'The browser blocked the Razorpay tab. Tap Retry to open it.';
         });
         return;
       }

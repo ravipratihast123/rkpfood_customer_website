@@ -10,6 +10,7 @@ import '../../data/models/address_model.dart';
 import '../../data/repositories/address_repository.dart';
 import '../../data/repositories/order_repository.dart';
 import '../../services/api_client.dart';
+import '../../services/checkout_tab.dart';
 import '../../core/constants/api_constants.dart';
 import '../../routes/app_routes.dart';
 import '../../widgets/desktop_payment_dialog.dart';
@@ -60,6 +61,7 @@ class CheckoutController extends GetxController {
 
   bool _verificationInProgress = false;
   bool _desktopCheckoutOpen = false;
+  Object? _pendingCheckoutTab;
 
   @override
   void onInit() {
@@ -364,6 +366,12 @@ class CheckoutController extends GetxController {
 
     try {
       if (paymentMethod.value == 'razorpay') {
+        // Open a blank tab inside the tap so the browser does not block
+        // the Razorpay tab that opens after the network call.
+        if (kIsWeb) {
+          _pendingCheckoutTab = preopenCheckoutTab();
+        }
+
         final session =
         await _orderRepo.createOrderPaymentSession(
           addressId: selectedAddress.value!.id!,
@@ -433,6 +441,8 @@ class CheckoutController extends GetxController {
       }
     } catch (e) {
       isProcessing.value = false;
+      closeCheckoutTab(_pendingCheckoutTab);
+      _pendingCheckoutTab = null;
 
       showSafeSnackbar(
         'Error',
@@ -448,7 +458,7 @@ class CheckoutController extends GetxController {
   Future<void> _openRazorpay(
       String orderId,
       dynamic amount, {
-        String keyId = 'rzp_live_UHV0ahj6wffLNr',
+        String keyId = '',
         String checkoutUrl = '',
       }) async {
     if (_razorpay == null) {
@@ -458,6 +468,8 @@ class CheckoutController extends GetxController {
           ctx == null ||
           !ctx.mounted) {
         isProcessing.value = false;
+        closeCheckoutTab(_pendingCheckoutTab);
+        _pendingCheckoutTab = null;
 
         showSafeSnackbar(
           'Checkout Unavailable',
@@ -466,9 +478,22 @@ class CheckoutController extends GetxController {
         return;
       }
 
-      if (_desktopCheckoutOpen) return;
+      if (_desktopCheckoutOpen) {
+        closeCheckoutTab(_pendingCheckoutTab);
+        _pendingCheckoutTab = null;
+        return;
+      }
 
       _desktopCheckoutOpen = true;
+
+      Object? webTab = _pendingCheckoutTab;
+      _pendingCheckoutTab = null;
+
+      Future<bool> openWebCheckoutTab(Uri uri) async {
+        final tab = webTab;
+        webTab = null;
+        return navigateCheckoutTab(tab, uri.toString());
+      }
 
       try {
         final result = await showDesktopPaymentDialog(
@@ -477,6 +502,7 @@ class CheckoutController extends GetxController {
           razorpayOrderId: orderId,
           amountPaise: amount.toInt(),
           title: 'Razorpay Order Payment',
+          openCheckout: kIsWeb ? openWebCheckoutTab : null,
           checkStatus: ({required bool reconcile}) =>
               _orderRepo.getCheckoutStatus(
                 orderId,
@@ -553,6 +579,7 @@ class CheckoutController extends GetxController {
           ),
         );
       } finally {
+        closeCheckoutTab(webTab);
         _desktopCheckoutOpen = false;
       }
 
