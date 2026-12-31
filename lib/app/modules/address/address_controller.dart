@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../core/utils/safe_snackbar.dart';
 import '../../data/models/address_model.dart';
 import '../../data/repositories/address_repository.dart';
 
@@ -82,19 +83,16 @@ class AddressController extends GetxController {
     try {
       if (editingAddress.value != null) {
         await _repo.updateAddress(editingAddress.value!.id!, _formData());
-        Get.snackbar('Updated', 'Address updated successfully',
-            snackPosition: SnackPosition.BOTTOM);
+        showSafeSnackbar('Updated', 'Address updated successfully');
       } else {
         await _repo.addAddress(_formData());
-        Get.snackbar('Added', 'Address added successfully',
-            snackPosition: SnackPosition.BOTTOM);
+        showSafeSnackbar('Added', 'Address added successfully');
       }
       resetForm();
       await loadAddresses();
-      Get.back();
+      if (Get.key.currentState?.canPop() == true) Get.back();
     } catch (e) {
-      Get.snackbar('Error', 'Failed to save address',
-          snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('Error', 'Failed to save address');
     } finally {
       isSaving.value = false;
     }
@@ -104,8 +102,7 @@ class AddressController extends GetxController {
     try {
       await _repo.deleteAddress(id);
       addresses.removeWhere((a) => a.id == id);
-      Get.snackbar('Deleted', 'Address deleted',
-          snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('Deleted', 'Address deleted');
     } catch (_) {}
   }
 

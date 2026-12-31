@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../core/constants/api_constants.dart';
+import '../core/utils/safe_snackbar.dart';
 import 'api_client.dart' show ApiHost;
 import 'connectivity_service.dart';
 import 'secure_storage_service.dart';
@@ -324,7 +325,7 @@ class RealtimeService extends GetxService with WidgetsBindingObserver {
     final ok = await CashbackTtsService.instance
         .speakHindi(hindiText, hinglishText: hinglishText);
     if (!ok) {
-      Get.snackbar('कैशबैक', hindiText, snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('कैशबैक', hindiText);
     }
   }
 

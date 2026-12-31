@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../../core/constants/api_constants.dart';
+import '../../core/utils/safe_snackbar.dart';
 import '../../services/api_client.dart';
 import '../../services/realtime_service.dart';
 import '../../services/secure_storage_service.dart';
@@ -80,7 +81,7 @@ class WalletController extends GetxController {
         promoMaxSharePercent.value = (policy['promotionalMaxSharePercent'] as num).toInt();
       }
     } catch (e) {
-      Get.snackbar('Error', 'Failed to load wallet balance');
+      showSafeSnackbar('Error', 'Failed to load wallet balance');
     }
   }
 
@@ -95,7 +96,7 @@ class WalletController extends GetxController {
       final items = (data['items'] as List?) ?? [];
       transactions.assignAll(items.map((e) => Map<String, dynamic>.from(e as Map)).toList());
     } catch (e) {
-      Get.snackbar('Error', 'Failed to load transactions');
+      showSafeSnackbar('Error', 'Failed to load transactions');
     }
   }
 
@@ -107,7 +108,7 @@ class WalletController extends GetxController {
   Future<void> addMoney(int amountRupees) async {
     final amountPaise = amountRupees * 100;
     if (amountPaise < 10000 || amountPaise > 500000) {
-      Get.snackbar('Error', 'Amount must be between ₹100 and ₹5000');
+      showSafeSnackbar('Error', 'Amount must be between ₹100 and ₹5000');
       return;
     }
     isRecharging.value = true;
@@ -121,7 +122,7 @@ class WalletController extends GetxController {
       await _openCheckout(orderId, amountPaise, keyId);
     } catch (e) {
       isRecharging.value = false;
-      Get.snackbar('Error', 'Failed to create recharge order');
+      showSafeSnackbar('Error', 'Failed to create recharge order');
     }
   }
 
@@ -161,19 +162,19 @@ class WalletController extends GetxController {
         },
       );
       if (result != null && result.verified) {
-        Get.snackbar('Success', 'Wallet recharged successfully');
+        showSafeSnackbar('Success', 'Wallet recharged successfully');
         await refreshAll();
       } else if (result != null && result.status == 'cancelled') {
-        Get.snackbar('Cancelled', 'Payment cancelled');
+        showSafeSnackbar('Cancelled', 'Payment cancelled');
       } else if (result != null) {
-        Get.snackbar('Pending', 'Payment not yet verified. Balance will update shortly.');
+        showSafeSnackbar('Pending', 'Payment not yet verified. Balance will update shortly.');
       }
       isRecharging.value = false;
       return;
     }
     if (keyId.isEmpty) {
       isRecharging.value = false;
-      Get.snackbar('Error', 'Payment gateway unavailable');
+      showSafeSnackbar('Error', 'Payment gateway unavailable');
       return;
     }
     _razorpay!.open({
@@ -193,10 +194,10 @@ class WalletController extends GetxController {
         'razorpayPaymentId': response.paymentId,
         'razorpaySignature': response.signature,
       });
-      Get.snackbar('Success', 'Wallet recharged successfully');
+      showSafeSnackbar('Success', 'Wallet recharged successfully');
       await refreshAll();
     } catch (e) {
-      Get.snackbar('Error', 'Payment verification failed');
+      showSafeSnackbar('Error', 'Payment verification failed');
     } finally {
       isRecharging.value = false;
     }
@@ -204,7 +205,7 @@ class WalletController extends GetxController {
 
   void _handlePaymentError(PaymentFailureResponse response) {
     isRecharging.value = false;
-    Get.snackbar('Payment Failed', response.message ?? 'Payment cancelled');
+    showSafeSnackbar('Payment Failed', response.message ?? 'Payment cancelled');
   }
 
   String formatRupees(int paise) => '₹${(paise / 100).toStringAsFixed(2)}';

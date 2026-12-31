@@ -51,8 +51,7 @@ class SupportController extends GetxController {
       final result = await _supportRepo.getTickets();
       tickets.value = result['tickets'] as List<TicketModel>;
     } catch (e) {
-      Get.snackbar('Error', 'Failed to load support tickets',
-          snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('Error', 'Failed to load support tickets');
     } finally {
       isLoading.value = false;
     }
@@ -60,13 +59,11 @@ class SupportController extends GetxController {
 
   Future<void> createTicket({String? orderId}) async {
     if (subjectController.text.trim().isEmpty) {
-      Get.snackbar('Error', 'Please enter a subject',
-          snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('Error', 'Please enter a subject');
       return;
     }
     if (descriptionController.text.trim().isEmpty) {
-      Get.snackbar('Error', 'Please enter a description',
-          snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('Error', 'Please enter a description');
       return;
     }
 

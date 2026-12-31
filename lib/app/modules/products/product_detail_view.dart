@@ -8,6 +8,7 @@ import '../../core/constants/app_assets.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/image_url.dart';
 import '../../core/utils/product_colors.dart';
+import '../../core/utils/safe_snackbar.dart';
 import '../../data/models/product_model.dart';
 import '../../routes/app_routes.dart';
 import '../../theme/app_colors.dart';
@@ -247,19 +248,13 @@ class ProductDetailView extends GetView<ProductDetailController> {
                           onTap: () async {
                             final toggled = await compare.toggle(product.id);
                             if (!toggled) return;
-                            Get.snackbar(
+                            showSafeSnackbar(
                               selected
                                   ? 'Removed from compare'
                                   : 'Added to compare',
                               selected
                                   ? 'Product removed from comparison.'
                                   : 'Open Compare to see products side by side.',
-                              snackPosition: SnackPosition.BOTTOM,
-                              mainButton: TextButton(
-                                onPressed: () =>
-                                    Get.toNamed(AppRoutes.compare),
-                                child: const Text('Compare'),
-                              ),
                             );
                           },
                         ),
@@ -271,7 +266,7 @@ class ProductDetailView extends GetView<ProductDetailController> {
                         Clipboard.setData(
                           ClipboardData(text: product.name ?? 'Product'),
                         );
-                        Get.snackbar(
+                        showSafeSnackbar(
                             'Copied', 'Product name copied to clipboard');
                       },
                     ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/utils/safe_snackbar.dart';
 import '../../data/models/product_model.dart';
 import '../../data/models/review_model.dart';
 import '../../data/repositories/product_repository.dart';
@@ -129,17 +130,17 @@ class ProductDetailController extends GetxController {
       if (stockAlertSubscribed.value) {
         await _productRepo.unsubscribeStockAlert(id);
         stockAlertSubscribed.value = false;
-        Get.snackbar('Alert removed',
+        showSafeSnackbar('Alert removed',
             'You will no longer be notified about this product.');
       } else {
         await _productRepo.subscribeStockAlert(id);
         stockAlertSubscribed.value = true;
-        Get.snackbar('Alert set',
+        showSafeSnackbar('Alert set',
             'We will notify you when this product is back in stock.');
       }
     } catch (e) {
       debugPrint('ProductDetailController: stock alert toggle failed: $e');
-      Get.snackbar('Error', 'Could not update stock alert. Please try again.');
+      showSafeSnackbar('Error', 'Could not update stock alert. Please try again.');
     } finally {
       isTogglingStockAlert.value = false;
     }

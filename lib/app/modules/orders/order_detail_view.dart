@@ -9,6 +9,7 @@ import '../../data/models/order_model.dart';
 import '../../services/realtime_service.dart';
 import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/utils/safe_snackbar.dart';
 import '../../routes/app_routes.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_lottie_widgets.dart';
@@ -629,8 +630,7 @@ class OrderDetailView extends GetView<OrdersController> {
     if (uri == null) return;
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok) {
-      Get.snackbar('Payment', 'Could not open the payment page',
-          snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('Payment', 'Could not open the payment page');
     }
   }
 

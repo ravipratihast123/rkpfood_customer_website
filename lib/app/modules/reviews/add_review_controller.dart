@@ -37,8 +37,7 @@ class AddReviewController extends GetxController {
 
   Future<void> pickImages() async {
     if (selectedImages.length >= 5) {
-      Get.snackbar('Limit', 'Maximum 5 images allowed',
-          snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('Limit', 'Maximum 5 images allowed');
       return;
     }
 

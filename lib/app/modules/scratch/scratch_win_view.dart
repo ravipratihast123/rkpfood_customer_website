@@ -572,7 +572,7 @@ class _ScratchRevealDialogState extends State<_ScratchRevealDialog>
     final ok = await CashbackTtsService.instance
         .speakHindi(hindiText, hinglishText: hinglishText);
     if (!ok) {
-      Get.snackbar('कैशबैक', hindiText, snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('कैशबैक', hindiText);
     }
   }
 

@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import '../../core/utils/safe_snackbar.dart';
 import '../../data/models/product_model.dart';
 import '../../data/repositories/product_repository.dart';
 import '../../services/storage_service.dart';
@@ -38,7 +39,7 @@ class CompareController extends GetxController {
       selectedIds.remove(productId);
     } else {
       if (selectedIds.length >= maxItems) {
-        Get.snackbar('Compare limit', 'You can compare up to $maxItems products.');
+        showSafeSnackbar('Compare limit', 'You can compare up to $maxItems products.');
         return false;
       }
       selectedIds.add(productId);

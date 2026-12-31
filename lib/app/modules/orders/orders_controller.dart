@@ -6,6 +6,7 @@ import '../../services/realtime_service.dart';
 import '../../data/models/order_model.dart';
 import '../../data/repositories/order_repository.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/utils/safe_snackbar.dart';
 import '../../routes/app_routes.dart';
 import '../../services/invoice_file_saver.dart';
 
@@ -75,10 +76,9 @@ class OrdersController extends GetxController {
     }
 
     if (status != null && status.isNotEmpty) {
-      Get.snackbar(
+      showSafeSnackbar(
         'Order update',
         'Order status: ${getStatusLabel(status)}',
-        snackPosition: SnackPosition.BOTTOM,
       );
     }
   }
@@ -140,8 +140,7 @@ class OrdersController extends GetxController {
         hasMore.value = _page < (pagination['totalPages'] ?? 1);
       }
     } catch (e) {
-      Get.snackbar('Error', 'Failed to load orders',
-          snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('Error', 'Failed to load orders');
     } finally {
       isLoading.value = false;
     }
@@ -184,8 +183,7 @@ class OrdersController extends GetxController {
       orderDetail.value = await _orderRepo.getOrderById(orderId);
       await loadOrderInvoices(orderId);
     } catch (e) {
-      Get.snackbar('Error', 'Failed to load order details',
-          snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('Error', 'Failed to load order details');
     } finally {
       isLoadingDetail.value = false;
     }
@@ -237,10 +235,9 @@ class OrdersController extends GetxController {
             await launchUrl(uri, mode: LaunchMode.externalApplication);
           }
         }
-        Get.snackbar(
+        showSafeSnackbar(
           'Invoice Ready to Share',
           'Saved $safeName and copied details to clipboard',
-          snackPosition: SnackPosition.BOTTOM,
         );
         return;
       }
@@ -252,17 +249,15 @@ class OrdersController extends GetxController {
         }
       }
 
-      Get.snackbar(
+      showSafeSnackbar(
         'Invoice Downloaded',
         'Saved as $safeName',
-        snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.green.withValues(alpha: 0.12),
       );
     } catch (e) {
-      Get.snackbar(
+      showSafeSnackbar(
         'Invoice Error',
         e.toString().replaceFirst('Exception: ', ''),
-        snackPosition: SnackPosition.BOTTOM,
       );
     } finally {
       activeInvoiceActionId.value = '';
@@ -281,12 +276,10 @@ class OrdersController extends GetxController {
       if (orderDetail.value?.id == orderId) {
         orderDetail.value = updated;
       }
-      Get.snackbar('Success', 'Order cancelled successfully',
-          snackPosition: SnackPosition.BOTTOM,
+      showSafeSnackbar('Success', 'Order cancelled successfully',
           backgroundColor: Colors.green.withValues(alpha: 0.1));
     } catch (e) {
-      Get.snackbar('Error', 'Failed to cancel order',
-          snackPosition: SnackPosition.BOTTOM);
+      showSafeSnackbar('Error', 'Failed to cancel order');
     }
   }
 

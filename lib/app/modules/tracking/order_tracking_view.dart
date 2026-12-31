@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_assets.dart';
+import '../../core/utils/safe_snackbar.dart';
 import '../../data/models/delivery_tracking_model.dart';
 import '../../services/realtime_service.dart';
 import '../../theme/app_colors.dart';
@@ -743,10 +744,9 @@ class OrderTrackingView extends GetView<OrderTrackingController> {
     final uri = Uri(scheme: 'tel', path: cleaned);
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok) {
-      Get.snackbar(
+      showSafeSnackbar(
         'Call failed',
         'Could not open the dialer for $phone.',
-        snackPosition: SnackPosition.BOTTOM,
       );
     }
   }
