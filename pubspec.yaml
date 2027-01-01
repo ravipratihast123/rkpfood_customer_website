@@ -15,7 +15,7 @@ dependencies:
   # State Management
   get: ^4.6.6
   rkp_localization:
-    path: ../shared_localization
+    path: packages/rkp_localization
 
   # Networking
   dio: ^5.4.0

@@ -1,0 +1,15 @@
+name: rkp_localization
+description: Shared Hindi and English localization for R.K.P Food applications.
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  get: ^4.6.6
+  get_storage: ^2.1.1

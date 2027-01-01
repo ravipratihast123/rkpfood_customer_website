@@ -1200,7 +1200,7 @@ packages:
   rkp_localization:
     dependency: "direct main"
     description:
-      path: "../shared_localization"
+      path: "packages/rkp_localization"
       relative: true
     source: path
     version: "1.0.0"
