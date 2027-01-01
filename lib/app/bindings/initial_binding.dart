@@ -10,7 +10,8 @@ import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../services/connectivity_service.dart';
 import '../services/notification_service.dart';
-import '../controllers/language_controller.dart';
+import 'package:rkp_localization/rkp_localization.dart';
+import '../services/razorpay_native_service.dart';
 import '../services/realtime_service.dart';
 import '../services/secure_storage_service.dart';
 import '../services/session_manager.dart';
@@ -54,15 +55,26 @@ class InitialBinding extends Bindings {
     if (!Get.isRegistered<RealtimeService>()) {
       Get.putAsync(() => RealtimeService().init(), permanent: true);
     }
+    if (!Get.isRegistered<RazorpayNativeService>()) {
+      // Holds the single native Razorpay instance. It initializes lazily on
+      // Android/iOS only.
+      Get.put(RazorpayNativeService(), permanent: true);
+    }
 
     // Cart and wishlist are app-wide state: product cards, badges and screens
     // all read the same instances.
     if (!Get.isRegistered<CartController>()) {
       Get.put(CartController(), permanent: true);
     }
-    if (!Get.isRegistered<LanguageController>()) {
-      Get.put(LanguageController(), permanent: true);
+    if (!Get.isRegistered<LocaleController>()) {
+      Get.put<LocaleController>(LocaleController(), permanent: true);
     }
+    final localeController = Get.find<LocaleController>();
+    localeController.onLanguageChanged = (code) async {
+      try {
+        await Get.find<ApiClient>().put('/auth/language-preference', data: {'language': code});
+      } catch (_) {}
+    };
     if (!Get.isRegistered<WishlistController>()) {
       Get.put(WishlistController(), permanent: true);
     }

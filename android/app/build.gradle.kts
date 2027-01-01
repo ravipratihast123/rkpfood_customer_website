@@ -56,3 +56,17 @@ flutter {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
+
+// Pin Razorpay Android SDK to tested versions. The Flutter plugin declares
+// "1.6.+" and the SDK itself requests "LATEST", which can silently pull a
+// mismatched checkout/core pair and show a blank Checkout screen.
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "com.razorpay") {
+            when (requested.name) {
+                "checkout" -> useVersion("1.6.41")
+                "standard-core" -> useVersion("1.7.24")
+            }
+        }
+    }
+}

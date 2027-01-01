@@ -31,6 +31,7 @@ class OrderRepository {
     String? razorpayOrderId,
     String? razorpayPaymentId,
     String? razorpaySignature,
+    String? idempotencyKey,
   }) async {
     final data = <String, dynamic>{
       'addressId': addressId,
@@ -44,6 +45,7 @@ class OrderRepository {
     if (razorpayOrderId != null) data['razorpayOrderId'] = razorpayOrderId;
     if (razorpayPaymentId != null) data['razorpayPaymentId'] = razorpayPaymentId;
     if (razorpaySignature != null) data['razorpaySignature'] = razorpaySignature;
+    if (idempotencyKey != null && idempotencyKey.isNotEmpty) data['idempotencyKey'] = idempotencyKey;
 
     final response = await _api.post(ApiConstants.orders, data: data);
     return OrderModel.fromJson(response.data['data']);
@@ -67,6 +69,7 @@ class OrderRepository {
     String? couponCode,
     String? reservationId,
     bool usePromoWallet = true,
+    String? idempotencyKey,
   }) async {
     final data = <String, dynamic>{
       'addressId': addressId,
@@ -76,6 +79,9 @@ class OrderRepository {
     if (couponCode != null) data['couponCode'] = couponCode;
     if (reservationId != null && reservationId.isNotEmpty) {
       data['reservationId'] = reservationId;
+    }
+    if (idempotencyKey != null && idempotencyKey.isNotEmpty) {
+      data['idempotencyKey'] = idempotencyKey;
     }
     final response = await _api.post(ApiConstants.orders, data: data);
     final payload = response.data['data'];

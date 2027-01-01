@@ -1,0 +1,1 @@
+{"user_data":{"_id":"u1","firebaseUid":null,"name":"Ravi","email":"ravi@example.com","phone":null,"role":"customer","avatar":null,"isActive":true,"isBlocked":false,"isEmailVerified":false,"isPhoneVerified":false,"createdAt":null,"updatedAt":null},"onboarding_complete":true}

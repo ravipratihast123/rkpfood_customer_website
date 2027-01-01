@@ -18,7 +18,7 @@ import 'app/theme/app_theme.dart';
 import 'app/bindings/initial_binding.dart';
 import 'app/services/secure_storage_service.dart';
 import 'app/services/storage_service.dart';
-import 'app/translations/app_translations.dart';
+import 'package:rkp_localization/rkp_localization.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -83,15 +83,11 @@ void main() async {
   if (!Get.isRegistered<StorageService>()) {
     Get.put(StorageService(), permanent: true);
   }
+  if (!Get.isRegistered<LocaleController>()) {
+    Get.put<LocaleController>(LocaleController(), permanent: true);
+  }
 
   runApp(const MyApp());
-}
-
-Locale _initialLocale() {
-  final box = GetStorage();
-  final saved = box.read('preferredLanguage')?.toString();
-  if (saved == 'hi') return const Locale('hi', 'IN');
-  return const Locale('en', 'US');
 }
 
 class MyApp extends StatelessWidget {
@@ -100,6 +96,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final storageService = Get.find<StorageService>();
+    final localeController = Get.find<LocaleController>();
 
     return Obx(
       () => GetMaterialApp(
@@ -107,14 +104,16 @@ class MyApp extends StatelessWidget {
             ? 'R.K.P Food - Online Grocery & Daily Essentials Store'
             : 'R.K.P Food',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
+        theme: RkpLocaleSupport.withDevanagari(AppTheme.lightTheme),
+        darkTheme: RkpLocaleSupport.withDevanagari(AppTheme.darkTheme),
         themeMode: storageService.darkMode.value
             ? ThemeMode.dark
             : ThemeMode.light,
         translations: AppTranslations(),
-        locale: _initialLocale(),
-        fallbackLocale: const Locale('en', 'US'),
+        locale: LocaleService.localeFor(localeController.languageCode.value),
+        fallbackLocale: LocaleService.hindiLocale,
+        supportedLocales: RkpLocaleSupport.supportedLocales,
+        localizationsDelegates: RkpLocaleSupport.delegates,
         initialRoute: kIsWeb ? AppRoutes.webHome : AppPages.initial,
         getPages: AppPages.routes,
         unknownRoute: GetPage(

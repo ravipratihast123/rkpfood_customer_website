@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -10,24 +12,88 @@ import '../../data/models/address_model.dart';
 import '../../data/repositories/address_repository.dart';
 import '../../data/repositories/order_repository.dart';
 import '../../services/api_client.dart';
-import '../../services/checkout_tab.dart';
+import '../../services/razorpay_native_service.dart';
+import '../../services/razorpay_web.dart';
 import '../../core/constants/api_constants.dart';
 import '../../routes/app_routes.dart';
+import '../../widgets/checkout_payment_dialog.dart';
 import '../../widgets/desktop_payment_dialog.dart';
 import '../cart/cart_controller.dart';
+
+/// Payment stages shown in the checkout payment dialog on all platforms.
+enum CheckoutPaymentStage {
+  idle,
+  creatingOrder,
+  openingCheckout,
+  processingPayment,
+  verifying,
+  success,
+  failed,
+  cancelled,
+  verificationPending,
+  networkError,
+}
+
+class _PendingPaymentSession {
+  final String orderId;
+  final String razorpayOrderId;
+  final int amountPaise;
+  final String keyId;
+  final String currency;
+  final String name;
+  final String description;
+  final String prefillName;
+  final String prefillEmail;
+  final String prefillContact;
+  final String checkoutUrl;
+
+  const _PendingPaymentSession({
+    required this.orderId,
+    required this.razorpayOrderId,
+    required this.amountPaise,
+    required this.keyId,
+    required this.currency,
+    required this.name,
+    required this.description,
+    required this.prefillName,
+    required this.prefillEmail,
+    required this.prefillContact,
+    required this.checkoutUrl,
+  });
+}
+
+class _PaymentVerification {
+  final String razorpayOrderId;
+  final String razorpayPaymentId;
+  final String razorpaySignature;
+
+  const _PaymentVerification({
+    required this.razorpayOrderId,
+    required this.razorpayPaymentId,
+    required this.razorpaySignature,
+  });
+}
 
 class CheckoutController extends GetxController {
   final AddressRepository _addressRepo = AddressRepository();
   final OrderRepository _orderRepo = OrderRepository();
   final ApiClient _api = Get.find<ApiClient>();
 
-  Razorpay? _razorpay;
+  RazorpayNativeService? _native;
+  StreamSubscription<PaymentSuccessResponse>? _nativeSuccessSub;
+  StreamSubscription<PaymentFailureResponse>? _nativeErrorSub;
+  StreamSubscription<ExternalWalletResponse>? _nativeWalletSub;
   late CartController _cartController;
 
-  bool get _isRazorpaySupported =>
+  bool get _isRazorpayNativeSupported =>
       !kIsWeb &&
-          (defaultTargetPlatform == TargetPlatform.android ||
-              defaultTargetPlatform == TargetPlatform.iOS);
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  bool get _isWebCheckout => kIsWeb;
+
+  bool get _isDesktopCheckout =>
+      !kIsWeb && !_isRazorpayNativeSupported;
 
   final RxList<AddressModel> addresses = <AddressModel>[].obs;
   final Rx<AddressModel?> selectedAddress = Rx<AddressModel?>(null);
@@ -56,12 +122,18 @@ class CheckoutController extends GetxController {
   final RxBool isLoading = true.obs;
   final RxBool isProcessing = false.obs;
 
-  String? _pendingRazorpayOrderId;
-  String? _pendingOrderId;
+  // Payment flow state (drives the checkout payment dialog).
+  final Rx<CheckoutPaymentStage> paymentStage = CheckoutPaymentStage.idle.obs;
+  final RxString paymentStatusMessage = ''.obs;
+  final RxString paymentFailureMessage = ''.obs;
+
+  _PendingPaymentSession? _pendingSession;
+  _PaymentVerification? _pendingVerification;
+  String? _idempotencyKey;
 
   bool _verificationInProgress = false;
-  bool _desktopCheckoutOpen = false;
-  Object? _pendingCheckoutTab;
+  bool _paymentAttemptActive = false;
+  bool _checkoutDialogOpen = false;
 
   @override
   void onInit() {
@@ -69,23 +141,15 @@ class CheckoutController extends GetxController {
 
     _cartController = Get.find<CartController>();
 
-    if (_isRazorpaySupported) {
-      _razorpay = Razorpay();
-
-      _razorpay!.on(
-        Razorpay.EVENT_PAYMENT_SUCCESS,
-        _handlePaymentSuccess,
-      );
-
-      _razorpay!.on(
-        Razorpay.EVENT_PAYMENT_ERROR,
-        _handlePaymentError,
-      );
-
-      _razorpay!.on(
-        Razorpay.EVENT_EXTERNAL_WALLET,
-        _handleExternalWallet,
-      );
+    if (_isRazorpayNativeSupported) {
+      _native = Get.isRegistered<RazorpayNativeService>()
+          ? Get.find<RazorpayNativeService>()
+          : Get.put(RazorpayNativeService(), permanent: true);
+      _native!.ensureInitialized();
+      _nativeSuccessSub = _native!.onSuccess.listen(_handlePaymentSuccess);
+      _nativeErrorSub = _native!.onError.listen(_handlePaymentError);
+      _nativeWalletSub =
+          _native!.onExternalWallet.listen(_handleExternalWallet);
     }
 
     loadAddresses();
@@ -333,6 +397,15 @@ class CheckoutController extends GetxController {
       if (data is Map && data['message'] != null) {
         return data['message'].toString();
       }
+      if (e.response == null) {
+        return 'Network error. Check your internet connection and try again.';
+      }
+      return fallback;
+    }
+
+    if (e is Exception) {
+      final text = e.toString().replaceFirst('Exception: ', '').trim();
+      if (text.isNotEmpty) return text;
     }
 
     return fallback;
@@ -343,7 +416,7 @@ class CheckoutController extends GetxController {
   // --------------------------------------------------
 
   Future<void> placeOrder() async {
-    if (isProcessing.value) return;
+    if (isProcessing.value || _paymentAttemptActive) return;
 
     if (selectedAddress.value?.id == null) {
       showSafeSnackbar(
@@ -364,245 +437,163 @@ class CheckoutController extends GetxController {
 
     isProcessing.value = true;
 
+    if (paymentMethod.value != 'razorpay') {
+      await _createOrder();
+      return;
+    }
+
+    _paymentAttemptActive = true;
+
+    if (_isDesktopCheckout) {
+      await _startDesktopCheckout();
+      return;
+    }
+
+    _openPaymentDialog();
+    await _beginRazorpayCheckout();
+  }
+
+  String _newIdempotencyKey() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return 'chk_${DateTime.now().microsecondsSinceEpoch}_$hex';
+  }
+
+  void _openPaymentDialog() {
+    if (_checkoutDialogOpen) return;
+    final ctx = Get.overlayContext ?? Get.context;
+    if (ctx == null) return;
+    _checkoutDialogOpen = true;
+    Get.dialog<void>(
+      CheckoutPaymentDialog(controller: this),
+      barrierDismissible: false,
+    ).whenComplete(() {
+      _checkoutDialogOpen = false;
+    });
+  }
+
+  void _closePaymentDialog() {
+    if (!_checkoutDialogOpen) return;
+    _checkoutDialogOpen = false;
+    if (Get.isDialogOpen ?? false) {
+      Get.back<void>();
+    }
+  }
+
+  /// Creates the internal order and the Razorpay order once.
+  Future<void> _beginRazorpayCheckout() async {
+    _pendingVerification = null;
+    paymentStage.value = CheckoutPaymentStage.creatingOrder;
+    paymentStatusMessage.value = 'Creating your order...';
+    paymentFailureMessage.value = '';
+
     try {
-      if (paymentMethod.value == 'razorpay') {
-        // Open a blank tab inside the tap so the browser does not block
-        // the Razorpay tab that opens after the network call.
-        if (kIsWeb) {
-          _pendingCheckoutTab = preopenCheckoutTab();
-        }
+      _idempotencyKey ??= _newIdempotencyKey();
+      final session = await _orderRepo.createOrderPaymentSession(
+        addressId: selectedAddress.value!.id!,
+        paymentMethod: paymentMethod.value,
+        couponCode: couponApplied.value ? couponCodeC.text.trim() : null,
+        reservationId: couponApplied.value ? _couponReservationId : null,
+        usePromoWallet: usePromoWallet.value,
+        idempotencyKey: _idempotencyKey,
+      );
 
-        final session =
-        await _orderRepo.createOrderPaymentSession(
-          addressId: selectedAddress.value!.id!,
-          paymentMethod: paymentMethod.value,
-          couponCode:
-          couponApplied.value ? couponCodeC.text.trim() : null,
-          reservationId:
-          couponApplied.value ? _couponReservationId : null,
-          usePromoWallet: usePromoWallet.value,
-        );
-
-        final orderMap = session['order'] is Map
-            ? Map<String, dynamic>.from(session['order'] as Map)
-            : <String, dynamic>{};
-
-        final createdOrderId =
-        (orderMap['_id'] ??
-            orderMap['id'] ??
-            session['orderId'])
-            ?.toString();
-
-        // Use the explicit Razorpay Order ID field only.
-        final razorpayOrderId =
-        session['razorpayOrderId']?.toString();
-
-        final keyId =
-            (session['keyId'] ?? session['key'])?.toString() ?? '';
-
-        final checkoutUrl =
-            session['checkoutUrl']?.toString().trim() ?? '';
-
-        final amount = session['amount'];
-
-        if (createdOrderId == null ||
-            createdOrderId.isEmpty) {
-          throw Exception('Missing application order ID');
-        }
-
-        if (razorpayOrderId == null ||
-            razorpayOrderId.isEmpty) {
-          throw Exception('Missing Razorpay Order ID');
-        }
-
-        if (amount is! num || amount <= 0) {
-          throw Exception('Invalid payment amount');
-        }
-
-        if (keyId.isEmpty) {
-          throw Exception('Payment gateway configuration unavailable');
-        }
-
-        if (!_isRazorpaySupported && checkoutUrl.isEmpty) {
-          throw Exception('Desktop checkout URL is missing');
-        }
-
-        _pendingOrderId = createdOrderId;
-        _pendingRazorpayOrderId = razorpayOrderId;
-
-        await _openRazorpay(
-          razorpayOrderId,
-          amount,
-          keyId: keyId,
-          checkoutUrl: checkoutUrl,
-        );
-      } else {
-        await _createOrder();
-      }
+      final parsed = _parseSession(session);
+      _pendingSession = parsed;
+      await _openPendingSession();
     } catch (e) {
-      isProcessing.value = false;
-      closeCheckoutTab(_pendingCheckoutTab);
-      _pendingCheckoutTab = null;
-
-      showSafeSnackbar(
-        'Error',
-        _serverMessage(e, 'Failed to process order'),
+      _setFailure(
+        CheckoutPaymentStage.networkError,
+        _serverMessage(e, 'Could not create the order. Please try again.'),
       );
     }
   }
 
-  // --------------------------------------------------
-  // Open Razorpay Checkout
-  // --------------------------------------------------
+  _PendingPaymentSession _parseSession(Map<String, dynamic> session) {
+    final orderMap = session['order'] is Map
+        ? Map<String, dynamic>.from(session['order'] as Map)
+        : <String, dynamic>{};
 
-  Future<void> _openRazorpay(
-      String orderId,
-      dynamic amount, {
-        String keyId = '',
-        String checkoutUrl = '',
-      }) async {
-    if (_razorpay == null) {
-      final ctx = Get.context;
+    final createdOrderId = (orderMap['_id'] ??
+            orderMap['id'] ??
+            session['orderId'])
+        ?.toString();
 
-      if (checkoutUrl.isEmpty ||
-          ctx == null ||
-          !ctx.mounted) {
-        isProcessing.value = false;
-        closeCheckoutTab(_pendingCheckoutTab);
-        _pendingCheckoutTab = null;
+    final razorpayOrderId = session['razorpayOrderId']?.toString();
+    final keyId = (session['keyId'] ?? session['key'])?.toString() ?? '';
+    final checkoutUrl = session['checkoutUrl']?.toString().trim() ?? '';
+    final amount = session['amount'];
 
-        showSafeSnackbar(
-          'Checkout Unavailable',
-          'Unable to open desktop checkout.',
-        );
-        return;
-      }
-
-      if (_desktopCheckoutOpen) {
-        closeCheckoutTab(_pendingCheckoutTab);
-        _pendingCheckoutTab = null;
-        return;
-      }
-
-      _desktopCheckoutOpen = true;
-
-      Object? webTab = _pendingCheckoutTab;
-      _pendingCheckoutTab = null;
-
-      Future<bool> openWebCheckoutTab(Uri uri) async {
-        final tab = webTab;
-        webTab = null;
-        return navigateCheckoutTab(tab, uri.toString());
-      }
-
-      try {
-        final result = await showDesktopPaymentDialog(
-          context: ctx,
-          checkoutUrl: checkoutUrl,
-          razorpayOrderId: orderId,
-          amountPaise: amount.toInt(),
-          title: 'Razorpay Order Payment',
-          openCheckout: kIsWeb ? openWebCheckoutTab : null,
-          checkStatus: ({required bool reconcile}) =>
-              _orderRepo.getCheckoutStatus(
-                orderId,
-                reconcile: reconcile,
-              ),
-        );
-
-        if (result == null) {
-          isProcessing.value = false;
-          return;
-        }
-
-        if (result.verified) {
-          final payload =
-              result.payload ?? const <String, dynamic>{};
-
-          final paymentId =
-              payload['razorpayPaymentId']?.toString() ?? '';
-
-          final signature =
-              payload['razorpaySignature']?.toString() ?? '';
-
-          final responseOrderId =
-              payload['razorpayOrderId']?.toString() ?? orderId;
-
-          if (paymentId.isNotEmpty &&
-              signature.isNotEmpty) {
-            await _verifyOrderPayment(
-              razorpayOrderId: responseOrderId,
-              razorpayPaymentId: paymentId,
-              razorpaySignature: signature,
-            );
-          } else {
-            // Do not assume success from dialog state alone.
-            // Backend status must independently confirm captured payment.
-            final status = await _orderRepo.getCheckoutStatus(
-              orderId,
-              reconcile: true,
-            );
-
-            final confirmed =
-                status['verified'] == true ||
-                    status['paymentStatus'] == 'captured';
-
-            if (!confirmed) {
-              throw Exception(
-                'Payment is not confirmed by the server.',
-              );
-            }
-
-            await _finishVerifiedOrder();
-          }
-        } else if (result.retryRequested) {
-          isProcessing.value = false;
-          await placeOrder();
-        } else {
-          isProcessing.value = false;
-
-          showSafeSnackbar(
-            result.status == 'cancelled'
-                ? 'Payment Cancelled'
-                : 'Payment Failed',
-            result.failureReason ?? 'Payment was not completed.',
-          );
-        }
-      } catch (e) {
-        isProcessing.value = false;
-
-        showSafeSnackbar(
-          'Payment Status',
-          _serverMessage(
-            e,
-            'Unable to confirm payment. Check order status before retrying.',
-          ),
-        );
-      } finally {
-        closeCheckoutTab(webTab);
-        _desktopCheckoutOpen = false;
-      }
-
-      return;
+    if (createdOrderId == null || createdOrderId.isEmpty) {
+      throw Exception('Missing application order ID');
     }
-
+    if (razorpayOrderId == null || razorpayOrderId.isEmpty) {
+      throw Exception('Missing Razorpay Order ID');
+    }
+    if (amount is! num || amount <= 0) {
+      throw Exception('Invalid payment amount');
+    }
     if (keyId.isEmpty) {
-      isProcessing.value = false;
-
-      showSafeSnackbar(
-        'Error',
-        'Payment gateway configuration unavailable',
-      );
-      return;
+      throw Exception('Payment gateway configuration unavailable');
+    }
+    if (_isDesktopCheckout && checkoutUrl.isEmpty) {
+      throw Exception('Desktop checkout URL is missing');
     }
 
-    final options = {
-      'key': keyId,
-      'amount': (amount as num).toInt(),
-      'currency': 'INR',
-      'name': 'R.K.P Food Industries Pvt Ltd',
-      'description': 'Order Payment',
-      'order_id': orderId,
+    final prefill = session['prefill'] is Map
+        ? Map<String, dynamic>.from(session['prefill'] as Map)
+        : const <String, dynamic>{};
+
+    final orderMapAddress = orderMap['shippingAddress'] is Map
+        ? Map<String, dynamic>.from(orderMap['shippingAddress'] as Map)
+        : const <String, dynamic>{};
+
+    String readText(dynamic value) {
+      if (value == null) return '';
+      final text = value.toString().trim();
+      return text == 'null' ? '' : text;
+    }
+
+    final prefillName = readText(prefill['name']);
+    final prefillContact = readText(prefill['contact']);
+    final prefillEmail = readText(prefill['email']);
+
+    return _PendingPaymentSession(
+      orderId: createdOrderId,
+      razorpayOrderId: razorpayOrderId,
+      amountPaise: amount.toInt(),
+      keyId: keyId,
+      currency: readText(session['currency']).isEmpty
+          ? 'INR'
+          : readText(session['currency']).toUpperCase(),
+      name: 'R.K.P Food Industries Pvt Ltd',
+      description: 'Order Payment',
+      // Never pass null prefill values to Razorpay Checkout.
+      prefillName: prefillName.isNotEmpty
+          ? prefillName
+          : readText(orderMapAddress['name']),
+      prefillEmail: prefillEmail,
+      prefillContact: prefillContact.isNotEmpty
+          ? prefillContact
+          : readText(orderMapAddress['phone']),
+      checkoutUrl: checkoutUrl,
+    );
+  }
+
+  Map<String, dynamic> _buildRazorpayOptions(_PendingPaymentSession session) {
+    return {
+      'key': session.keyId,
+      'amount': session.amountPaise,
+      'currency': session.currency,
+      'name': session.name,
+      'description': session.description,
+      'order_id': session.razorpayOrderId,
+      'prefill': {
+        'name': session.prefillName,
+        'email': session.prefillEmail,
+        'contact': session.prefillContact,
+      },
       'theme': {
         'color': '#00804A',
       },
@@ -611,57 +602,108 @@ class CheckoutController extends GetxController {
         'max_count': 2,
       },
     };
+  }
 
-    try {
-      _razorpay!.open(options);
-    } catch (e) {
-      isProcessing.value = false;
+  /// Opens Checkout for the existing pending session (also used by Retry).
+  Future<void> _openPendingSession() async {
+    final session = _pendingSession;
+    if (session == null) {
+      await _beginRazorpayCheckout();
+      return;
+    }
 
-      showSafeSnackbar(
-        'Checkout Error',
-        'Unable to open Razorpay checkout.',
+    final options = _buildRazorpayOptions(session);
+
+    if (_isWebCheckout) {
+      paymentStage.value = CheckoutPaymentStage.openingCheckout;
+      paymentStatusMessage.value = 'Opening Razorpay Checkout...';
+
+      final loaded = await ensureRazorpayWebSdkLoaded();
+      if (!loaded) {
+        _setFailure(
+          CheckoutPaymentStage.networkError,
+          'Unable to load Razorpay Checkout. Check your internet connection and tap Retry.',
+        );
+        return;
+      }
+
+      paymentStage.value = CheckoutPaymentStage.processingPayment;
+      paymentStatusMessage.value =
+          'Complete your payment in Razorpay Checkout.';
+
+      openRazorpayWebCheckout(
+        options: options,
+        onSuccess: (response) {
+          _handlePaymentResult(
+            orderId: (response['razorpay_order_id'] ?? '').toString(),
+            paymentId: (response['razorpay_payment_id'] ?? '').toString(),
+            signature: (response['razorpay_signature'] ?? '').toString(),
+          );
+        },
+        onFailure: (reason) {
+          _setFailure(CheckoutPaymentStage.failed, reason);
+        },
+        onDismiss: (reason) {
+          _setFailure(CheckoutPaymentStage.cancelled, reason);
+        },
+      );
+      return;
+    }
+
+    // Native Android / iOS.
+    if (_native == null) {
+      _setFailure(
+        CheckoutPaymentStage.failed,
+        'Razorpay checkout is not available on this device.',
+      );
+      return;
+    }
+
+    paymentStage.value = CheckoutPaymentStage.processingPayment;
+    paymentStatusMessage.value =
+        'Complete your payment in Razorpay Checkout.';
+
+    final opened = _native!.open(options);
+    if (!opened) {
+      _setFailure(
+        CheckoutPaymentStage.failed,
+        'Unable to open Razorpay Checkout. Please try again.',
       );
     }
   }
 
-  // --------------------------------------------------
-  // Payment Success
-  // --------------------------------------------------
-
-  void _handlePaymentSuccess(
-      PaymentSuccessResponse response,
-      ) async {
-    final paymentId = response.paymentId ?? '';
-    final orderId = response.orderId ?? '';
-    final signature = response.signature ?? '';
-
-    if (paymentId.isEmpty ||
-        orderId.isEmpty ||
-        signature.isEmpty) {
-      isProcessing.value = false;
-
-      showSafeSnackbar(
-        'Payment Verification Pending',
-        'Payment details are incomplete. Please check order status.',
+  void _handlePaymentResult({
+    required String orderId,
+    required String paymentId,
+    required String signature,
+  }) {
+    final session = _pendingSession;
+    if (session == null || orderId != session.razorpayOrderId) {
+      _setFailure(
+        CheckoutPaymentStage.failed,
+        'Payment order does not match. Please try again.',
       );
       return;
     }
 
-    if (orderId != _pendingRazorpayOrderId) {
-      isProcessing.value = false;
-
-      showSafeSnackbar(
-        'Verification Error',
-        'Payment order does not match.',
+    if (paymentId.isEmpty || signature.isEmpty) {
+      _setFailure(
+        CheckoutPaymentStage.verificationPending,
+        'Payment details are incomplete. Tap Retry Verification, or check your order status.',
       );
       return;
     }
 
-    await _verifyOrderPayment(
+    _pendingVerification = _PaymentVerification(
       razorpayOrderId: orderId,
       razorpayPaymentId: paymentId,
       razorpaySignature: signature,
     );
+    unawaited(_verifyOrderPayment(
+      razorpayOrderId: orderId,
+      razorpayPaymentId: paymentId,
+      razorpaySignature: signature,
+    ));
   }
 
   // --------------------------------------------------
@@ -675,90 +717,272 @@ class CheckoutController extends GetxController {
   }) async {
     if (_verificationInProgress) return;
 
-    if (razorpayOrderId.isEmpty ||
-        razorpayPaymentId.isEmpty ||
-        razorpaySignature.isEmpty) {
-      showSafeSnackbar(
-        'Verification Error',
-        'Payment verification details are incomplete.',
+    final session = _pendingSession;
+    if (session == null) {
+      _setFailure(
+        CheckoutPaymentStage.verificationPending,
+        'Missing order reference. Check your order status before retrying.',
       );
       return;
     }
 
-    if (razorpayOrderId != _pendingRazorpayOrderId) {
-      showSafeSnackbar(
-        'Verification Error',
+    if (razorpayOrderId.isEmpty ||
+        razorpayPaymentId.isEmpty ||
+        razorpaySignature.isEmpty) {
+      _setFailure(
+        CheckoutPaymentStage.verificationPending,
+        'Payment verification details are incomplete. Tap Retry Verification.',
+      );
+      return;
+    }
+
+    if (razorpayOrderId != session.razorpayOrderId) {
+      _setFailure(
+        CheckoutPaymentStage.failed,
         'Invalid Razorpay order reference.',
       );
       return;
     }
 
-    final orderId = _pendingOrderId;
-
-    if (orderId == null || orderId.isEmpty) {
-      showSafeSnackbar(
-        'Verification Error',
-        'Missing application order reference.',
-      );
-      return;
-    }
-
     _verificationInProgress = true;
+    paymentStage.value = CheckoutPaymentStage.verifying;
+    paymentStatusMessage.value = 'Verifying your payment with the server...';
+    paymentFailureMessage.value = '';
 
     try {
       await _orderRepo.verifyOrderPayment(
-        orderId: orderId,
+        orderId: session.orderId,
         razorpayOrderId: razorpayOrderId,
         razorpayPaymentId: razorpayPaymentId,
         razorpaySignature: razorpaySignature,
       );
 
-      await _finishVerifiedOrder();
+      paymentStage.value = CheckoutPaymentStage.success;
+      paymentStatusMessage.value =
+          'Payment successful. Your order is confirmed.';
     } catch (e) {
-      isProcessing.value = false;
-
-      showSafeSnackbar(
-        'Payment Verification',
-        _serverMessage(
-          e,
-          'Payment verification failed. Check payment status before retrying.',
-        ),
+      final message = _serverMessage(
+        e,
+        'Could not verify the payment. Check your connection and tap Retry Verification.',
       );
+
+      // Confirm with the server directly (webhook / reconciliation) before
+      // treating the payment as failed.
+      try {
+        final status = await _orderRepo.getCheckoutStatus(
+          session.razorpayOrderId,
+          reconcile: true,
+        );
+        final statusText = (status['status'] ?? '').toString();
+        final confirmed = status['verified'] == true ||
+            status['paymentStatus'] == 'captured' ||
+            statusText == 'success';
+        if (confirmed) {
+          paymentStage.value = CheckoutPaymentStage.success;
+          paymentStatusMessage.value =
+              'Payment successful. Your order is confirmed.';
+          return;
+        }
+      } catch (_) {}
+
+      _setFailure(CheckoutPaymentStage.verificationPending, message);
     } finally {
       _verificationInProgress = false;
     }
   }
 
+  // --------------------------------------------------
+  // Dialog actions: Retry / Cancel / Continue
+  // --------------------------------------------------
+
+  Future<void> retryPayment() async {
+    final stage = paymentStage.value;
+    if (stage == CheckoutPaymentStage.creatingOrder ||
+        stage == CheckoutPaymentStage.openingCheckout ||
+        stage == CheckoutPaymentStage.processingPayment ||
+        stage == CheckoutPaymentStage.verifying) {
+      return;
+    }
+
+    paymentFailureMessage.value = '';
+
+    final verification = _pendingVerification;
+    if (verification != null &&
+        (stage == CheckoutPaymentStage.verificationPending ||
+            stage == CheckoutPaymentStage.networkError)) {
+      await _verifyOrderPayment(
+        razorpayOrderId: verification.razorpayOrderId,
+        razorpayPaymentId: verification.razorpayPaymentId,
+        razorpaySignature: verification.razorpaySignature,
+      );
+      return;
+    }
+
+    // Reuse the same internal order and Razorpay order. No new order.
+    if (_pendingSession != null) {
+      _pendingVerification = null;
+      await _openPendingSession();
+      return;
+    }
+
+    await _beginRazorpayCheckout();
+  }
+
+  Future<void> cancelPayment() async {
+    _closePaymentDialog();
+    _pendingSession = null;
+    _pendingVerification = null;
+    _idempotencyKey = null;
+    _resetPaymentState();
+  }
+
+  void finishPaymentAndNavigate() {
+    if (paymentStage.value != CheckoutPaymentStage.success) return;
+    _closePaymentDialog();
+    unawaited(_finishVerifiedOrder());
+  }
+
   Future<void> _finishVerifiedOrder() async {
     await _cartController.loadCart();
-
-    isProcessing.value = false;
-
-    _pendingOrderId = null;
-    _pendingRazorpayOrderId = null;
-
+    _idempotencyKey = null;
+    _resetPaymentState();
     Get.offNamed(AppRoutes.orderSuccess);
   }
 
-  // --------------------------------------------------
-  // Payment Failure
-  // --------------------------------------------------
+  void _setFailure(CheckoutPaymentStage stage, String message) {
+    paymentStage.value = stage;
+    paymentFailureMessage.value = message;
+    paymentStatusMessage.value = message;
+  }
 
-  void _handlePaymentError(
-      PaymentFailureResponse response,
-      ) {
+  void _resetPaymentState() {
     isProcessing.value = false;
+    _paymentAttemptActive = false;
+    _pendingSession = null;
+    _pendingVerification = null;
+    paymentStage.value = CheckoutPaymentStage.idle;
+    paymentStatusMessage.value = '';
+    paymentFailureMessage.value = '';
+  }
 
-    showSafeSnackbar(
-      'Payment Failed',
-      response.message ?? 'Payment was not completed.',
+  // --------------------------------------------------
+  // Native callback handlers
+  // --------------------------------------------------
+
+  void _handlePaymentSuccess(PaymentSuccessResponse response) {
+    _handlePaymentResult(
+      orderId: response.orderId ?? '',
+      paymentId: response.paymentId ?? '',
+      signature: response.signature ?? '',
     );
   }
 
-  void _handleExternalWallet(
-      ExternalWalletResponse response,
-      ) {
+  void _handlePaymentError(PaymentFailureResponse response) {
+    final cancelled = response.code == Razorpay.PAYMENT_CANCELLED;
+    final message = (response.message ?? '').trim();
+    _setFailure(
+      cancelled
+          ? CheckoutPaymentStage.cancelled
+          : CheckoutPaymentStage.failed,
+      message.isNotEmpty
+          ? message
+          : (cancelled
+              ? 'Payment was cancelled.'
+              : 'Payment failed. Please try again.'),
+    );
+  }
+
+  void _handleExternalWallet(ExternalWalletResponse response) {
     // External wallet selection callback.
+  }
+
+  // --------------------------------------------------
+  // Desktop checkout (Windows / macOS / Linux)
+  // --------------------------------------------------
+
+  Future<void> _startDesktopCheckout() async {
+    _pendingVerification = null;
+    try {
+      _idempotencyKey ??= _newIdempotencyKey();
+      final session = await _orderRepo.createOrderPaymentSession(
+        addressId: selectedAddress.value!.id!,
+        paymentMethod: paymentMethod.value,
+        couponCode: couponApplied.value ? couponCodeC.text.trim() : null,
+        reservationId: couponApplied.value ? _couponReservationId : null,
+        usePromoWallet: usePromoWallet.value,
+        idempotencyKey: _idempotencyKey,
+      );
+
+      final parsed = _parseSession(session);
+      _pendingSession = parsed;
+
+      final ctx = Get.context;
+      if (parsed.checkoutUrl.isEmpty || ctx == null || !ctx.mounted) {
+        throw Exception('Unable to open desktop checkout.');
+      }
+
+      final result = await showDesktopPaymentDialog(
+        context: ctx,
+        checkoutUrl: parsed.checkoutUrl,
+        razorpayOrderId: parsed.razorpayOrderId,
+        amountPaise: parsed.amountPaise,
+        title: 'Razorpay Order Payment',
+        checkStatus: ({required bool reconcile}) =>
+            _orderRepo.getCheckoutStatus(parsed.orderId, reconcile: reconcile),
+      );
+
+      if (result == null) {
+        _resetPaymentState();
+        return;
+      }
+
+      if (result.verified) {
+        final payload = result.payload ?? const <String, dynamic>{};
+        final paymentId = payload['razorpayPaymentId']?.toString() ?? '';
+        final signature = payload['razorpaySignature']?.toString() ?? '';
+        final responseOrderId =
+            payload['razorpayOrderId']?.toString() ?? parsed.razorpayOrderId;
+
+        if (paymentId.isNotEmpty && signature.isNotEmpty) {
+          await _orderRepo.verifyOrderPayment(
+            orderId: parsed.orderId,
+            razorpayOrderId: responseOrderId,
+            razorpayPaymentId: paymentId,
+            razorpaySignature: signature,
+          );
+        } else {
+          final status = await _orderRepo.getCheckoutStatus(
+            parsed.orderId,
+            reconcile: true,
+          );
+          final confirmed = status['verified'] == true ||
+              status['paymentStatus'] == 'captured' ||
+              status['status'] == 'success';
+          if (!confirmed) {
+            throw Exception('Payment is not confirmed by the server.');
+          }
+        }
+        await _finishVerifiedOrder();
+      } else if (result.retryRequested) {
+        _resetPaymentState();
+        await placeOrder();
+      } else {
+        _resetPaymentState();
+        showSafeSnackbar(
+          result.status == 'cancelled' ? 'Payment Cancelled' : 'Payment Failed',
+          result.failureReason ?? 'Payment was not completed.',
+        );
+      }
+    } catch (e) {
+      _resetPaymentState();
+      showSafeSnackbar(
+        'Payment Status',
+        _serverMessage(
+          e,
+          'Unable to confirm payment. Check order status before retrying.',
+        ),
+      );
+    }
   }
 
   // --------------------------------------------------
@@ -767,6 +991,7 @@ class CheckoutController extends GetxController {
 
   Future<void> _createOrder() async {
     try {
+      _idempotencyKey ??= _newIdempotencyKey();
       await _orderRepo.createOrder(
         addressId: selectedAddress.value!.id!,
         paymentMethod: paymentMethod.value,
@@ -775,6 +1000,7 @@ class CheckoutController extends GetxController {
         reservationId:
         couponApplied.value ? _couponReservationId : null,
         usePromoWallet: usePromoWallet.value,
+        idempotencyKey: _idempotencyKey,
       );
 
       await _cartController.loadCart();
@@ -798,7 +1024,9 @@ class CheckoutController extends GetxController {
 
   @override
   void onClose() {
-    _razorpay?.clear();
+    _nativeSuccessSub?.cancel();
+    _nativeErrorSub?.cancel();
+    _nativeWalletSub?.cancel();
     couponCodeC.dispose();
 
     super.onClose();

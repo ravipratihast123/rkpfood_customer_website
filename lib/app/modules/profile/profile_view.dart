@@ -4,7 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../core/utils/image_url.dart';
 import '../../theme/app_colors.dart';
 import 'profile_controller.dart';
-import '../../controllers/language_controller.dart';
+import 'package:rkp_localization/rkp_localization.dart';
 
 class ProfileView extends GetView<ProfileController> {
   const ProfileView({super.key});
@@ -160,38 +160,8 @@ class ProfileView extends GetView<ProfileController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Language selector card
-                    _card(
-                      palette,
-                      child: Row(
-                        children: [
-                          _iconTile(Icons.language_rounded, AppColors.info),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'language'.tr,
-                              style: TextStyle(
-                                color: palette.textPrimary,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ),
-                          DropdownButton<String>(
-                            value: Get.find<LanguageController>().languageCode.value,
-                            underline: const SizedBox.shrink(),
-                            items: const [
-                              DropdownMenuItem(value: 'en', child: Text('English')),
-                              DropdownMenuItem(value: 'hi', child: Text('हिन्दी')),
-                            ],
-                            onChanged: (value) {
-                              if (value == null) return;
-                              Get.find<LanguageController>().changeLanguage(value);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
+                    // Shared global language selector
+                    const LanguageSelector(),
                     const SizedBox(height: 14),
 
                     _sectionTitle(palette, 'Orders & Purchases'),

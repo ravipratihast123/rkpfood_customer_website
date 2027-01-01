@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/utils/safe_snackbar.dart';
 import '../../services/api_client.dart';
+import '../../services/razorpay_native_service.dart';
 import '../../services/realtime_service.dart';
 import '../../services/secure_storage_service.dart';
 import '../../widgets/desktop_payment_dialog.dart';
@@ -11,7 +14,9 @@ import '../../widgets/desktop_payment_dialog.dart';
 class WalletController extends GetxController {
   final ApiClient _api = Get.find<ApiClient>();
 
-  Razorpay? _razorpay;
+  RazorpayNativeService? _native;
+  StreamSubscription<PaymentSuccessResponse>? _nativeSuccessSub;
+  StreamSubscription<PaymentFailureResponse>? _nativeErrorSub;
   bool get _isRazorpaySupported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
   String? _pendingOrderId;
   Worker? _realtimeWorker;
@@ -40,10 +45,12 @@ class WalletController extends GetxController {
   void onInit() {
     super.onInit();
     if (_isRazorpaySupported) {
-      _razorpay = Razorpay();
-      _razorpay!.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
-      _razorpay!.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
-      _razorpay!.on(Razorpay.EVENT_EXTERNAL_WALLET, (_) {});
+      _native = Get.isRegistered<RazorpayNativeService>()
+          ? Get.find<RazorpayNativeService>()
+          : Get.put(RazorpayNativeService(), permanent: true);
+      _native!.ensureInitialized();
+      _nativeSuccessSub = _native!.onSuccess.listen(_handlePaymentSuccess);
+      _nativeErrorSub = _native!.onError.listen(_handlePaymentError);
     }
     if (Get.isRegistered<RealtimeService>()) {
       _realtimeWorker = ever<int>(Get.find<RealtimeService>().rewardRevision, (_) {
@@ -127,7 +134,7 @@ class WalletController extends GetxController {
   }
 
   Future<void> _openCheckout(String orderId, int amountPaise, String keyId) async {
-    if (_razorpay == null) {
+    if (_native == null) {
       final token = (Get.isRegistered<SecureStorageService>()
               ? await Get.find<SecureStorageService>().getAccessToken()
               : null) ??
@@ -177,14 +184,19 @@ class WalletController extends GetxController {
       showSafeSnackbar('Error', 'Payment gateway unavailable');
       return;
     }
-    _razorpay!.open({
+    final opened = _native!.open({
       'key': keyId,
       'amount': amountPaise,
       'name': 'Wallet Recharge',
       'description': 'Add money to wallet',
       'order_id': orderId,
+      'prefill': {'name': '', 'email': '', 'contact': ''},
       'theme': {'color': '#1a237e'},
     });
+    if (!opened) {
+      isRecharging.value = false;
+      showSafeSnackbar('Error', 'Unable to open Razorpay Checkout');
+    }
   }
 
   void _handlePaymentSuccess(PaymentSuccessResponse response) async {
@@ -213,7 +225,8 @@ class WalletController extends GetxController {
   @override
   void onClose() {
     _realtimeWorker?.dispose();
-    _razorpay?.clear();
+    _nativeSuccessSub?.cancel();
+    _nativeErrorSub?.cancel();
     super.onClose();
   }
 }
