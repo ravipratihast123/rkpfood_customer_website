@@ -153,7 +153,7 @@ class WebHomeView extends GetView<HomeController> {
               WebContainer(
                 padding: EdgeInsets.symmetric(horizontal: sidePad, vertical: 14),
                 child: _PopularWithPromoSection(
-                  products: popularList.take(6).toList(),
+                  products: popularList,
                   onPromoTap: _openDryFruitsPromo,
                 ),
               ),
@@ -164,7 +164,7 @@ class WebHomeView extends GetView<HomeController> {
                   icon: Icons.local_offer_rounded,
                   title: 'Flash Deals',
                   subtitle: 'Biggest savings available right now',
-                  products: controller.dealProducts.take(8).toList(),
+                  products: controller.dealProducts,
                   actionLabel: 'See All Deals',
                   onAction: () => Get.toNamed(
                     '/products?sort=-price&title=Best%20Deals',
@@ -178,7 +178,7 @@ class WebHomeView extends GetView<HomeController> {
                   icon: Icons.verified_rounded,
                   title: 'Featured Picks',
                   subtitle: 'Hand-picked fresh selections',
-                  products: controller.featuredProducts.take(8).toList(),
+                  products: controller.featuredProducts,
                   actionLabel: 'View All Products',
                   onAction: () => Get.toNamed(
                     '/products?sort=featured&title=Featured',
@@ -192,7 +192,7 @@ class WebHomeView extends GetView<HomeController> {
                   icon: Icons.eco_rounded,
                   title: 'Fresh Arrivals',
                   subtitle: 'Newly added from verified sellers',
-                  products: controller.newArrivals.take(8).toList(),
+                  products: controller.newArrivals,
                   actionLabel: 'View All Products',
                   onAction: () => Get.toNamed(
                     '/products?sort=-createdAt&title=New%20Arrivals',
@@ -206,7 +206,7 @@ class WebHomeView extends GetView<HomeController> {
                   icon: Icons.history_rounded,
                   title: 'Recently Viewed',
                   subtitle: 'Pick up where you left off',
-                  products: controller.recentlyViewed.take(8).toList(),
+                  products: controller.recentlyViewed,
                 ),
               ),
             if (controller.hasNoContent.value)
@@ -988,45 +988,57 @@ class _PopularWithPromoSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final showSidePromo = width >= 1120;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final contentWidth = WebBreakpoints.contentWidth(context);
+    final showSidePromo = screenWidth >= 1120;
+    const promoWidth = 276.0;
+    const gap = 16.0;
+    const aspectRatio = 0.72;
 
-    final productGrid = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _GreenSectionHeader(
-          icon: Icons.eco_rounded,
-          title: 'Popular Products',
-          actionLabel: 'View All Products',
-          onAction: () => Get.toNamed(AppRoutes.products),
-        ),
-        const SizedBox(height: 12),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: products.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: width >= 1280
-                ? 5
-                : width >= 980
-                    ? 4
-                    : width >= 720
-                        ? 3
-                        : 2,
-            mainAxisSpacing: 14,
-            crossAxisSpacing: 14,
-            childAspectRatio: 0.78,
-          ),
-          itemBuilder: (context, index) =>
-              WebProductCard(product: products[index]),
-        ),
-      ],
+    final columns = showSidePromo
+        ? (screenWidth >= 1320 ? 4 : 3)
+        : (screenWidth >= 900
+            ? 4
+            : screenWidth >= 660
+                ? 3
+                : 2);
+
+    // Keep Popular Products to one crisp, full row beside the promo banner
+    // (no orphan cards hanging on a second row).
+    final rowProducts = products.take(columns).toList();
+    final gridWidth =
+        showSidePromo ? (contentWidth - promoWidth - gap) : contentWidth;
+    final cardWidth = (gridWidth - gap * (columns - 1)) / columns;
+    final cardHeight = cardWidth / aspectRatio;
+
+    final header = _GreenSectionHeader(
+      icon: Icons.eco_rounded,
+      title: 'Popular Products',
+      subtitle: 'Most loved fresh picks by our customers',
+      actionLabel: 'View All Products',
+      onAction: () => Get.toNamed(AppRoutes.products),
+    );
+
+    final productGrid = GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: rowProducts.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        mainAxisSpacing: gap,
+        crossAxisSpacing: gap,
+        childAspectRatio: aspectRatio,
+      ),
+      itemBuilder: (context, index) =>
+          WebProductCard(product: rowProducts[index]),
     );
 
     if (!showSidePromo) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          header,
+          const SizedBox(height: 14),
           productGrid,
           const SizedBox(height: 18),
           SizedBox(
@@ -1037,15 +1049,22 @@ class _PopularWithPromoSection extends StatelessWidget {
       );
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: productGrid),
-        const SizedBox(width: 16),
-        SizedBox(
-          width: 280,
-          height: 252,
-          child: _DryFruitsPromoCard(onTap: onPromoTap),
+        header,
+        const SizedBox(height: 14),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: productGrid),
+            const SizedBox(width: gap),
+            SizedBox(
+              width: promoWidth,
+              height: cardHeight,
+              child: _DryFruitsPromoCard(onTap: onPromoTap),
+            ),
+          ],
         ),
       ],
     );
@@ -1273,6 +1292,14 @@ class _ProductSection extends StatelessWidget {
                 ? 3
                 : 2;
 
+    // Show clean, balanced rows (up to 2 full rows) without dangling orphans.
+    final maxTwoRows = columns * 2;
+    final displayProducts = products.length >= maxTwoRows
+        ? products.take(maxTwoRows).toList()
+        : (products.length > columns
+            ? products.take(columns).toList()
+            : products);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1283,19 +1310,19 @@ class _ProductSection extends StatelessWidget {
           actionLabel: actionLabel,
           onAction: onAction,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: products.length,
+          itemCount: displayProducts.length,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
-            mainAxisSpacing: 14,
-            crossAxisSpacing: 14,
-            childAspectRatio: 0.78,
+            mainAxisSpacing: 16,
+            crossAxisSpacing: 16,
+            childAspectRatio: 0.72,
           ),
           itemBuilder: (context, index) =>
-              WebProductCard(product: products[index]),
+              WebProductCard(product: displayProducts[index]),
         ),
       ],
     );

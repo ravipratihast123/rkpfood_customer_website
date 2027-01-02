@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 
 import '../../data/models/user_model.dart';
 import '../../routes/app_routes.dart';
-import '../../routes/auth_guard_middleware.dart';
 import '../../services/auth_service.dart';
 import '../../services/session_manager.dart';
 
@@ -72,23 +71,23 @@ class AuthController extends GetxController {
   Future<String> resolveWebInitialRoute() async {
     final status = await bootstrapWebSession();
     if (status == SessionStatus.authenticated && canAccessWebsite) {
-      final initial = AuthGuardMiddleware.initialLocation;
+      final initial = WebRoutePolicy.initialLocation;
       final path = Uri.parse(initial).path;
       if (initial.isEmpty || path == AppRoutes.webHome) {
         return AppRoutes.webHome;
       }
-      if (AuthGuardMiddleware.isPublicPath(path) ||
-          AuthGuardMiddleware.isAuthScreen(path) ||
+      if (WebRoutePolicy.isPublicPath(path) ||
+          WebRoutePolicy.isAuthScreen(path) ||
           path == AppRoutes.webAuthCheck) {
         return dashboardRoute;
       }
       return initial;
     }
 
-    final initial = AuthGuardMiddleware.initialLocation;
+    final initial = WebRoutePolicy.initialLocation;
     final path = Uri.parse(initial).path;
-    if (!AuthGuardMiddleware.isPublicPath(path) &&
-        !AuthGuardMiddleware.isAuthScreen(path) &&
+    if (!WebRoutePolicy.isPublicPath(path) &&
+        !WebRoutePolicy.isAuthScreen(path) &&
         path != AppRoutes.webHome) {
       stashNextRoute(initial);
     }
@@ -98,8 +97,8 @@ class AuthController extends GetxController {
   void stashNextRoute(String route) {
     if (route.trim().isEmpty) return;
     final path = Uri.parse(route).path;
-    if (AuthGuardMiddleware.isPublicPath(path) ||
-        AuthGuardMiddleware.isAuthScreen(path)) {
+    if (WebRoutePolicy.isPublicPath(path) ||
+        WebRoutePolicy.isAuthScreen(path)) {
       return;
     }
     _pendingWebRoute = route;
@@ -110,8 +109,8 @@ class AuthController extends GetxController {
     _pendingWebRoute = '';
     if (route.trim().isEmpty) return dashboardRoute;
     final path = Uri.parse(route).path;
-    if (AuthGuardMiddleware.isPublicPath(path) ||
-        AuthGuardMiddleware.isAuthScreen(path) ||
+    if (WebRoutePolicy.isPublicPath(path) ||
+        WebRoutePolicy.isAuthScreen(path) ||
         path == AppRoutes.webAuthCheck) {
       return dashboardRoute;
     }

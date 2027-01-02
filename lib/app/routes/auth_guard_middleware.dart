@@ -16,19 +16,12 @@ class AuthGuardMiddleware extends GetMiddleware {
   AuthGuardMiddleware();
 
   /// Browser path captured before Flutter starts routing.
-  static String initialLocation = AppRoutes.webHome;
+  static String get initialLocation => WebRoutePolicy.initialLocation;
+  static set initialLocation(String value) =>
+      WebRoutePolicy.initialLocation = value;
 
   /// Screens that do not need a signed-in customer.
-  static const Set<String> publicPaths = <String>{
-    AppRoutes.login,
-    AppRoutes.register,
-    AppRoutes.forgotPassword,
-    AppRoutes.otp,
-    AppRoutes.emailVerification,
-    AppRoutes.splash,
-    AppRoutes.notFound,
-    AppRoutes.webAuthCheck,
-  };
+  static const Set<String> publicPaths = WebRoutePolicy.publicPaths;
 
   static String captureInitialLocation() {
     if (!kIsWeb) return AppRoutes.webHome;
@@ -38,19 +31,9 @@ class AuthGuardMiddleware extends GetMiddleware {
     return initialLocation;
   }
 
-  static bool isPublicPath(String? path) {
-    if (path == null || path.isEmpty) return false;
-    final normalized = path == '/' ? '/' : path.replaceAll(RegExp(r'/+$'), '');
-    return publicPaths.contains(normalized);
-  }
+  static bool isPublicPath(String? path) => WebRoutePolicy.isPublicPath(path);
 
-  static bool isAuthScreen(String? path) {
-    if (path == null) return false;
-    final normalized = path.replaceAll(RegExp(r'/+$'), '');
-    return normalized == AppRoutes.login ||
-        normalized == AppRoutes.register ||
-        normalized == AppRoutes.forgotPassword;
-  }
+  static bool isAuthScreen(String? path) => WebRoutePolicy.isAuthScreen(path);
 
   @override
   RouteSettings? redirect(String? route) {

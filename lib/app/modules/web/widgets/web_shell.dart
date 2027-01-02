@@ -680,28 +680,28 @@ class _AccountMenu extends StatelessWidget {
           ),
         ),
         const PopupMenuDivider(),
-        PopupMenuItem<String>(
+        const PopupMenuItem<String>(
           value: 'profile',
           child: _AccountMenuItem(
             icon: Icons.person_outline_rounded,
             label: 'My Profile',
           ),
         ),
-        PopupMenuItem<String>(
+        const PopupMenuItem<String>(
           value: 'orders',
           child: _AccountMenuItem(
             icon: Icons.receipt_long_outlined,
             label: 'My Orders',
           ),
         ),
-        PopupMenuItem<String>(
+        const PopupMenuItem<String>(
           value: 'addresses',
           child: _AccountMenuItem(
             icon: Icons.location_on_outlined,
             label: 'My Addresses',
           ),
         ),
-        PopupMenuItem<String>(
+        const PopupMenuItem<String>(
           value: 'wishlist',
           child: _AccountMenuItem(
             icon: Icons.favorite_border_rounded,
@@ -709,7 +709,7 @@ class _AccountMenu extends StatelessWidget {
           ),
         ),
         const PopupMenuDivider(),
-        PopupMenuItem<String>(
+        const PopupMenuItem<String>(
           value: 'logout',
           child: _AccountMenuItem(
             icon: Icons.logout_rounded,

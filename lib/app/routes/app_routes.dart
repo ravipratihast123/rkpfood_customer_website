@@ -45,3 +45,36 @@ abstract class AppRoutes {
   static const scratchCards = '/scratch-cards';
   static const compare = '/compare';
 }
+
+/// Pure route-classification state shared by [AuthController] and
+/// [AuthGuardMiddleware] without creating a circular import between them.
+abstract class WebRoutePolicy {
+  /// Browser path captured before Flutter starts routing.
+  static String initialLocation = AppRoutes.webHome;
+
+  /// Screens that do not need a signed-in customer.
+  static const Set<String> publicPaths = <String>{
+    AppRoutes.login,
+    AppRoutes.register,
+    AppRoutes.forgotPassword,
+    AppRoutes.otp,
+    AppRoutes.emailVerification,
+    AppRoutes.splash,
+    AppRoutes.notFound,
+    AppRoutes.webAuthCheck,
+  };
+
+  static bool isPublicPath(String? path) {
+    if (path == null || path.isEmpty) return false;
+    final normalized = path == '/' ? '/' : path.replaceAll(RegExp(r'/+$'), '');
+    return publicPaths.contains(normalized);
+  }
+
+  static bool isAuthScreen(String? path) {
+    if (path == null) return false;
+    final normalized = path.replaceAll(RegExp(r'/+$'), '');
+    return normalized == AppRoutes.login ||
+        normalized == AppRoutes.register ||
+        normalized == AppRoutes.forgotPassword;
+  }
+}

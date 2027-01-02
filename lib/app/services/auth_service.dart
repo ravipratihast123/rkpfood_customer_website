@@ -12,9 +12,11 @@ import 'api_client.dart';
 import 'secure_storage_service.dart';
 import 'session_manager.dart';
 import 'storage_service.dart';
-import '../modules/profile/profile_controller.dart';
 
 class AuthService extends GetxService {
+  /// Optional cleanup hook registered by UI controllers (e.g. ProfileController)
+  /// so AuthService does not need a circular import on presentation modules.
+  void Function()? onSessionCleared;
   fb.FirebaseAuth? get _firebaseAuth {
     try {
       return fb.FirebaseAuth.instance;
@@ -165,6 +167,7 @@ class AuthService extends GetxService {
   }) async {
     try {
       String? idToken;
+      String? firebaseErrorCode;
       try {
         if (_firebaseAuth != null) {
           final credential = await _firebaseAuth!.signInWithEmailAndPassword(
@@ -173,20 +176,52 @@ class AuthService extends GetxService {
           );
           idToken = await credential.user?.getIdToken();
         }
+      } on fb.FirebaseAuthException catch (fe) {
+        firebaseErrorCode = fe.code;
       } catch (_) {}
 
-      final Map<String, dynamic> data = (idToken != null && idToken.isNotEmpty)
-          ? await _authRepo.loginWithFirebase(
-              firebaseToken: idToken,
-              fcmToken: _storage.fcmToken,
-              deviceInfo: _deviceDescription(),
-            )
-          : await _authRepo.loginWithEmail(
-              email: email,
-              password: password,
-              fcmToken: _storage.fcmToken,
-              deviceInfo: _deviceDescription(),
-            );
+      Map<String, dynamic> data;
+      try {
+        data = (idToken != null && idToken.isNotEmpty)
+            ? await _authRepo.loginWithFirebase(
+                firebaseToken: idToken,
+                fcmToken: _storage.fcmToken,
+                deviceInfo: _deviceDescription(),
+              )
+            : await _authRepo.loginWithEmail(
+                email: email,
+                password: password,
+                fcmToken: _storage.fcmToken,
+                deviceInfo: _deviceDescription(),
+              );
+      } on DioException catch (dioErr) {
+        final rawMsg = _authRepo.extractErrorMessage(
+          dioErr,
+          fallback: 'Login failed',
+        );
+        final resBody = dioErr.response?.data;
+        final code = resBody is Map ? resBody['code']?.toString() : null;
+        final isSocialOnly = code == 'SOCIAL_LOGIN_ONLY' ||
+            rawMsg.toLowerCase().contains('social or firebase login');
+        if (isSocialOnly) {
+          if (firebaseErrorCode == 'wrong-password' ||
+              firebaseErrorCode == 'invalid-credential') {
+            return {
+              'success': false,
+              'socialOnly': true,
+              'message':
+                  'Incorrect password, or this account uses Google Sign-In. Click "Continue with Google" or reset your password.',
+            };
+          }
+          return {
+            'success': false,
+            'socialOnly': true,
+            'message':
+                'This account uses Google Sign-In. Click "Continue with Google" below, or use "Forgot password?" to set a password.',
+          };
+        }
+        rethrow;
+      }
 
       if (data['success'] == true && data['data'] != null) {
         final resData = Map<String, dynamic>.from(data['data'] as Map);
@@ -640,9 +675,7 @@ class AuthService extends GetxService {
     firebasePhotoUrl.value = '';
 
     try {
-      if (Get.isRegistered<ProfileController>()) {
-        Get.delete<ProfileController>(force: true);
-      }
+      onSessionCleared?.call();
     } catch (_) {}
 
     if (Get.currentRoute != AppRoutes.login) {

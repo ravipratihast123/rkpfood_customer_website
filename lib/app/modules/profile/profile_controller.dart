@@ -29,15 +29,25 @@ class ProfileController extends GetxController {
   final nameController = TextEditingController();
   final phoneController = TextEditingController();
 
+  void _clearOnLogout() {
+    if (Get.isRegistered<ProfileController>()) {
+      Get.delete<ProfileController>(force: true);
+    }
+  }
+
   @override
   void onInit() {
     super.onInit();
+    _authService.onSessionCleared = _clearOnLogout;
     isDarkMode.value = _storage.darkMode.value;
     _loadProfile();
   }
 
   @override
   void onClose() {
+    if (identical(_authService.onSessionCleared, _clearOnLogout)) {
+      _authService.onSessionCleared = null;
+    }
     nameController.dispose();
     phoneController.dispose();
     super.onClose();

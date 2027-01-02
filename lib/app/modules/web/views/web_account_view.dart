@@ -371,7 +371,7 @@ class _ProfileCard extends StatelessWidget {
                   Container(
                     width: 76,
                     height: 76,
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       shape: BoxShape.circle,
                       color: WebColors.amberSoft,
                     ),
