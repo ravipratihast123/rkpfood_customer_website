@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../core/utils/profile_photo.dart';
 import '../../../data/models/user_model.dart';
 import '../../../routes/app_routes.dart';
+import '../../auth/auth_controller.dart';
 import '../../profile/profile_controller.dart';
 import '../widgets/web_auth_gate.dart';
 import '../widgets/web_shell.dart';
@@ -50,6 +52,18 @@ class WebAccountView extends GetView<ProfileController> {
                 ),
                 const SizedBox(height: 12),
                 TextField(
+                  controller: TextEditingController(
+                    text: controller.user.value?.email ?? '',
+                  ),
+                  readOnly: true,
+                  enabled: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Email address',
+                    helperText: 'Email cannot be changed from this account.',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
                   controller: controller.phoneController,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(labelText: 'Phone number'),
@@ -89,6 +103,13 @@ class WebAccountView extends GetView<ProfileController> {
         child: WebContainer(
           child: Obx(() {
             final user = controller.user.value;
+            final auth = Get.isRegistered<AuthController>()
+                ? Get.find<AuthController>()
+                : null;
+            final photoUrl = resolveProfilePhotoUrl(
+              user,
+              auth?.firebasePhotoUrl.value,
+            );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -105,6 +126,7 @@ class WebAccountView extends GetView<ProfileController> {
                       children: [
                         _ProfileCard(
                           user: user,
+                          photoUrl: photoUrl,
                           loading: controller.isLoading.value ||
                               controller.isAvatarUploading.value,
                           onEdit: () => _openEditDialog(context),
@@ -317,12 +339,14 @@ class _NavItem extends StatelessWidget {
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({
     required this.user,
+    required this.photoUrl,
     required this.loading,
     required this.onEdit,
     required this.onAvatar,
   });
 
   final UserModel? user;
+  final String photoUrl;
   final bool loading;
   final VoidCallback onEdit;
   final VoidCallback onAvatar;
@@ -332,7 +356,6 @@ class _ProfileCard extends StatelessWidget {
     final name = user?.name ?? 'Customer';
     final email = user?.email ?? '';
     final phone = user?.phone ?? '';
-    final avatar = user?.avatar?.url ?? '';
     final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'C';
 
     return WebPanel(
@@ -345,21 +368,40 @@ class _ProfileCard extends StatelessWidget {
               Stack(
                 alignment: Alignment.bottomRight,
                 children: [
-                  CircleAvatar(
-                    radius: 38,
-                    backgroundColor: WebColors.amberSoft,
-                    backgroundImage:
-                        avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                    child: avatar.isEmpty
-                        ? Text(
-                            initial,
-                            style: const TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              color: WebColors.amber,
+                  Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: WebColors.amberSoft,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: photoUrl.isEmpty
+                        ? Center(
+                            child: Text(
+                              initial,
+                              style: const TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                color: WebColors.amber,
+                              ),
                             ),
                           )
-                        : null,
+                        : Image.network(
+                            photoUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Center(
+                                  child: Text(
+                                    initial,
+                                    style: const TextStyle(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w800,
+                                      color: WebColors.amber,
+                                    ),
+                                  ),
+                                ),
+                          ),
                   ),
                   InkWell(
                     onTap: loading ? null : onAvatar,

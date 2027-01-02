@@ -29,7 +29,7 @@ class RegisterController extends GetxController {
             : phoneController.text.trim(),
       );
       if (result['success'] == true) {
-        Get.offAllNamed(_auth.dashboardRoute);
+        Get.offAllNamed(_auth.consumePostLoginRoute());
       } else {
         showSafeSnackbar(
           'Registration Failed',

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/utils/safe_snackbar.dart';
 import '../auth_controller.dart';
+import '../../../services/session_manager.dart';
 
 class LoginController extends GetxController {
   final AuthController _auth = Get.find<AuthController>();
@@ -20,13 +21,21 @@ class LoginController extends GetxController {
     if (kIsWeb) {
       Future<void>.microtask(_completeGoogleRedirect);
     }
+    if (_auth.sessionStatus.value == SessionStatus.sessionExpired) {
+      Future<void>.microtask(() => showSafeSnackbar(
+            'Session expired',
+            'Please login again.',
+            backgroundColor: Colors.red.shade50,
+            colorText: Colors.red,
+          ));
+    }
   }
 
   Future<void> _completeGoogleRedirect() async {
     final result = await _auth.completePendingGoogleRedirect();
     if (result == null) return;
     if (result['success'] == true) {
-      Get.offAllNamed(_auth.dashboardRoute);
+      Get.offAllNamed(_auth.consumePostLoginRoute());
       return;
     }
     if (result['cancelled'] != true) {
@@ -49,7 +58,7 @@ class LoginController extends GetxController {
         password: passwordController.text,
       );
       if (result['success'] == true) {
-        Get.offAllNamed(_auth.dashboardRoute);
+        Get.offAllNamed(_auth.consumePostLoginRoute());
       } else {
         showSafeSnackbar(
           'Login Failed',
@@ -71,7 +80,7 @@ class LoginController extends GetxController {
     try {
       final result = await _auth.signInWithGoogle();
       if (result['success'] == true) {
-        Get.offAllNamed(_auth.dashboardRoute);
+        Get.offAllNamed(_auth.consumePostLoginRoute());
       } else if (result['redirecting'] == true) {
         // The browser is redirecting to Google; do not show an error snackbar.
       } else {

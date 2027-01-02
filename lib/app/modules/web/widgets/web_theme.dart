@@ -1,25 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
-/// Visual tokens for the Flutter Web website UI.
-///
-/// The website uses a deep navy chrome with amber accents, separate from the
-/// indigo, soft-rounded mobile app look.
+/// Visual tokens for the Flutter Web website UI (R.K. Fruit Store fresh theme).
 class WebColors {
   const WebColors._();
 
-  static const navy = Color(0xFF0F1B2D);
-  static const navySoft = Color(0xFF1B2A41);
-  static const amber = Color(0xFFF59E0B);
-  static const amberSoft = Color(0xFFFFF4DE);
-  static const page = Color(0xFFF4F6FA);
+  static const green = Color(0xFF15731B);
+  static const greenDark = Color(0xFF0F5C14);
+  static const greenSoft = Color(0xFFEAF6EB);
+  static const orange = Color(0xFFEF7A1B);
+  static const cream = Color(0xFFFBF0D9);
+  static const offerRed = Color(0xFFE53935);
+
+  // Kept as semantic aliases so every existing web page adopts the fresh theme.
+  static const navy = greenDark;
+  static const navySoft = Color(0xFF1B7D1F);
+  static const amber = orange;
+  static const amberSoft = Color(0xFFFFF3E3);
+  static const page = Color(0xFFF6F9F6);
   static const card = Colors.white;
-  static const line = Color(0xFFE3E8F0);
-  static const text = Color(0xFF0F172A);
-  static const muted = Color(0xFF64748B);
-  static const success = Color(0xFF15803D);
-  static const danger = Color(0xFFDC2626);
-  static const indigo = Color(0xFF4F46E5);
+  static const line = Color(0xFFE1EAE1);
+  static const text = Color(0xFF142415);
+  static const muted = Color(0xFF5D6F5E);
+  static const success = Color(0xFF15731B);
+  static const danger = Color(0xFFE53935);
+  static const indigo = green;
 }
 
 class WebBreakpoints {
@@ -169,13 +174,13 @@ class WebSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
-      baseColor: const Color(0xFFE7ECF3),
-      highlightColor: const Color(0xFFF7F9FC),
+      baseColor: const Color(0xFFE6EFE6),
+      highlightColor: const Color(0xFFF4F9F4),
       child: Container(
         height: height,
         width: width,
         decoration: BoxDecoration(
-          color: const Color(0xFFE7ECF3),
+          color: const Color(0xFFE6EFE6),
           borderRadius: BorderRadius.circular(radius),
         ),
       ),
@@ -365,7 +370,7 @@ class WebPanel extends StatelessWidget {
         border: Border.all(color: WebColors.line),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            color: const Color(0xFF142415).withValues(alpha: 0.045),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -382,8 +387,8 @@ class WebTag extends StatelessWidget {
   const WebTag({
     super.key,
     required this.label,
-    this.color = WebColors.indigo,
-    this.background = const Color(0xFFEEF0FF),
+    this.color = WebColors.greenDark,
+    this.background = WebColors.greenSoft,
   });
 
   final String label;

@@ -14,6 +14,7 @@ import '../../data/repositories/order_repository.dart';
 import '../../services/api_client.dart';
 import '../../services/razorpay_native_service.dart';
 import '../../services/razorpay_web.dart';
+import '../../services/storage_service.dart';
 import '../../core/constants/api_constants.dart';
 import '../../routes/app_routes.dart';
 import '../../widgets/checkout_payment_dialog.dart';
@@ -159,6 +160,50 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
     loadAddresses();
     fetchWalletBalance();
     fetchAvailableCoupons();
+    unawaited(_recoverPendingPaymentIfAny());
+  }
+
+  StorageService? get _storage => Get.isRegistered<StorageService>()
+      ? Get.find<StorageService>()
+      : null;
+
+  void _savePendingRazorpayOrderId(String? id) {
+    _storage?.pendingRazorpayOrderId = id;
+  }
+
+  /// Recovers an interrupted checkout (browser refresh / app restart / lost callback)
+  /// strictly from the backend Razorpay reconciliation endpoint.
+  Future<void> _recoverPendingPaymentIfAny() async {
+    final pendingId = _storage?.pendingRazorpayOrderId;
+    if (pendingId == null || pendingId.isEmpty) return;
+    try {
+      final status = await _orderRepo.getCheckoutStatus(
+        pendingId,
+        reconcile: true,
+      );
+      final statusText = (status['status'] ?? '').toString().toLowerCase();
+      final attemptStatus =
+          (status['attemptStatus'] ?? '').toString().toLowerCase();
+      final confirmed = (status['verified'] == true ||
+              statusText == 'success' ||
+              attemptStatus == 'captured') &&
+          (status['isBooked'] == true ||
+              (status['orderId']?.toString().isNotEmpty ?? false));
+      if (confirmed) {
+        _savePendingRazorpayOrderId(null);
+        await _cartController.loadCart();
+        showSafeSnackbar(
+          'Order Confirmed',
+          'Your previous payment was verified and your order is booked.',
+        );
+        Get.offNamed(AppRoutes.orderSuccess);
+      } else if (['failed', 'expired', 'cancelled'].contains(attemptStatus) ||
+          ['failed', 'cancelled'].contains(statusText)) {
+        _savePendingRazorpayOrderId(null);
+      }
+    } catch (_) {
+      // Keep the reference so the next visit can retry reconciliation safely.
+    }
   }
 
   // --------------------------------------------------
@@ -495,11 +540,11 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
     }
   }
 
-  /// Creates the internal order and the Razorpay order once.
+  /// Creates the Razorpay payment attempt (NO booked order yet).
   Future<void> _beginRazorpayCheckout() async {
     _pendingVerification = null;
     paymentStage.value = CheckoutPaymentStage.creatingOrder;
-    paymentStatusMessage.value = 'Creating your order...';
+    paymentStatusMessage.value = 'Preparing secure payment session...';
     paymentFailureMessage.value = '';
 
     try {
@@ -513,13 +558,22 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
         idempotencyKey: _idempotencyKey,
       );
 
+      // Idempotent retry may hit an already-verified, booked order.
+      if (session['alreadyPaid'] == true && session['isBooked'] == true) {
+        paymentStage.value = CheckoutPaymentStage.success;
+        paymentStatusMessage.value =
+            'Payment already verified. Your order is booked.';
+        return;
+      }
+
       final parsed = _parseSession(session);
       _pendingSession = parsed;
+      _savePendingRazorpayOrderId(parsed.razorpayOrderId);
       await _openPendingSession();
     } catch (e) {
       _setFailure(
         CheckoutPaymentStage.networkError,
-        _serverMessage(e, 'Could not create the order. Please try again.'),
+        _serverMessage(e, 'Could not start payment session. Please try again.'),
       );
     }
   }
@@ -529,19 +583,19 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
         ? Map<String, dynamic>.from(session['order'] as Map)
         : <String, dynamic>{};
 
+    // In the payment-first workflow, order is intentionally null until payment
+    // capture is independently verified by the backend.
     final createdOrderId = (orderMap['_id'] ??
             orderMap['id'] ??
-            session['orderId'])
-        ?.toString();
+            session['orderId'] ??
+            '')
+        .toString();
 
     final razorpayOrderId = session['razorpayOrderId']?.toString();
     final keyId = (session['keyId'] ?? session['key'])?.toString() ?? '';
     final checkoutUrl = session['checkoutUrl']?.toString().trim() ?? '';
     final amount = session['amount'];
 
-    if (createdOrderId == null || createdOrderId.isEmpty) {
-      throw Exception('Missing application order ID');
-    }
     if (razorpayOrderId == null || razorpayOrderId.isEmpty) {
       throw Exception('Missing Razorpay Order ID');
     }
@@ -572,6 +626,7 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
     final prefillName = readText(prefill['name']);
     final prefillContact = readText(prefill['contact']);
     final prefillEmail = readText(prefill['email']);
+    final orderNumber = readText(session['orderNumber']);
 
     return _PendingPaymentSession(
       orderId: createdOrderId,
@@ -581,8 +636,8 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
       currency: readText(session['currency']).isEmpty
           ? 'INR'
           : readText(session['currency']).toUpperCase(),
-      name: 'R.K.P Food Industries Pvt Ltd',
-      description: 'Order Payment',
+      name: 'R.K. Fruit Store',
+      description: orderNumber.isNotEmpty ? 'Order $orderNumber' : 'Order Payment',
       // Never pass null prefill values to Razorpay Checkout.
       prefillName: prefillName.isNotEmpty
           ? prefillName
@@ -769,16 +824,27 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
     paymentFailureMessage.value = '';
 
     try {
-      await _orderRepo.verifyOrderPayment(
-        orderId: session.orderId,
+      final verifyRes = await _orderRepo.verifyOrderPayment(
+        orderId: session.orderId.isNotEmpty ? session.orderId : null,
         razorpayOrderId: razorpayOrderId,
         razorpayPaymentId: razorpayPaymentId,
         razorpaySignature: razorpaySignature,
       );
+      final data = verifyRes['data'] is Map
+          ? Map<String, dynamic>.from(verifyRes['data'] as Map)
+          : const <String, dynamic>{};
+      final booked = data['isBooked'] == true || data['order'] is Map;
+      if (!booked) {
+        _setFailure(
+          CheckoutPaymentStage.verificationPending,
+          'Payment received but order booking is still confirming. Tap Retry Verification.',
+        );
+        return;
+      }
 
       paymentStage.value = CheckoutPaymentStage.success;
       paymentStatusMessage.value =
-          'Payment successful. Your order is confirmed.';
+          'Payment verified and your order is booked.';
     } catch (e) {
       final message = _serverMessage(
         e,
@@ -792,14 +858,16 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
           session.razorpayOrderId,
           reconcile: true,
         );
-        final statusText = (status['status'] ?? '').toString();
-        final confirmed = status['verified'] == true ||
-            status['paymentStatus'] == 'captured' ||
-            statusText == 'success';
+        final statusText = (status['status'] ?? '').toString().toLowerCase();
+        final confirmed = (status['verified'] == true ||
+                status['paymentStatus'] == 'captured' ||
+                statusText == 'success') &&
+            (status['isBooked'] == true ||
+                (status['orderId']?.toString().isNotEmpty ?? false));
         if (confirmed) {
           paymentStage.value = CheckoutPaymentStage.success;
           paymentStatusMessage.value =
-              'Payment successful. Your order is confirmed.';
+              'Payment verified and your order is booked.';
           return;
         }
       } catch (_) {}
@@ -862,6 +930,7 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> _finishVerifiedOrder() async {
+    _savePendingRazorpayOrderId(null);
     await _cartController.loadCart();
     _idempotencyKey = null;
     _resetPaymentState();
@@ -918,15 +987,17 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
       final statusText = (status['status'] ?? '').toString().toLowerCase();
       final paymentStatus =
           (status['paymentStatus'] ?? '').toString().toLowerCase();
-      final confirmed = status['verified'] == true ||
-          paymentStatus == 'captured' ||
-          paymentStatus == 'paid' ||
-          statusText == 'success';
+      final confirmed = (status['verified'] == true ||
+              paymentStatus == 'captured' ||
+              paymentStatus == 'paid' ||
+              statusText == 'success') &&
+          (status['isBooked'] == true ||
+              (status['orderId']?.toString().isNotEmpty ?? false));
 
       if (confirmed) {
         paymentStage.value = CheckoutPaymentStage.success;
         paymentStatusMessage.value =
-            'Payment successful. Your order is confirmed.';
+            'Payment verified and your order is booked.';
         paymentFailureMessage.value = '';
         return;
       }
@@ -1012,6 +1083,7 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
 
       final parsed = _parseSession(session);
       _pendingSession = parsed;
+      _savePendingRazorpayOrderId(parsed.razorpayOrderId);
 
       final ctx = Get.context;
       if (parsed.checkoutUrl.isEmpty || ctx == null || !ctx.mounted) {
@@ -1024,8 +1096,8 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
         razorpayOrderId: parsed.razorpayOrderId,
         amountPaise: parsed.amountPaise,
         title: 'Razorpay Order Payment',
-        checkStatus: ({required bool reconcile}) =>
-            _orderRepo.getCheckoutStatus(parsed.orderId, reconcile: reconcile),
+        checkStatus: ({required bool reconcile}) => _orderRepo
+            .getCheckoutStatus(parsed.razorpayOrderId, reconcile: reconcile),
       );
 
       if (result == null) {
@@ -1042,19 +1114,21 @@ class CheckoutController extends GetxController with WidgetsBindingObserver {
 
         if (paymentId.isNotEmpty && signature.isNotEmpty) {
           await _orderRepo.verifyOrderPayment(
-            orderId: parsed.orderId,
+            orderId: parsed.orderId.isNotEmpty ? parsed.orderId : null,
             razorpayOrderId: responseOrderId,
             razorpayPaymentId: paymentId,
             razorpaySignature: signature,
           );
         } else {
           final status = await _orderRepo.getCheckoutStatus(
-            parsed.orderId,
+            parsed.razorpayOrderId,
             reconcile: true,
           );
-          final confirmed = status['verified'] == true ||
-              status['paymentStatus'] == 'captured' ||
-              status['status'] == 'success';
+          final confirmed = (status['verified'] == true ||
+                  status['paymentStatus'] == 'captured' ||
+                  status['status'] == 'success') &&
+              (status['isBooked'] == true ||
+                  (status['orderId']?.toString().isNotEmpty ?? false));
           if (!confirmed) {
             throw Exception('Payment is not confirmed by the server.');
           }

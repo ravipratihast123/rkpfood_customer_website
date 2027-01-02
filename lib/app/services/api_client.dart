@@ -188,11 +188,11 @@ class _AuthInterceptor extends Interceptor {
               return handler.resolve(retryResponse);
             }
           }
-          await sessionManager.forceRedirectToLogin();
+          await sessionManager.forceRedirectToLogin(expired: true);
         } on AuthNetworkException {
           // Preserve encrypted local session while internet is unavailable
         } catch (_) {
-          await sessionManager.forceRedirectToLogin();
+          await sessionManager.forceRedirectToLogin(expired: true);
         }
       }
     } else if (statusCode == 403) {

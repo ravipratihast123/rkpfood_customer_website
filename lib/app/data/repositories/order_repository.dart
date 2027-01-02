@@ -91,17 +91,20 @@ class OrderRepository {
   }
 
   Future<Map<String, dynamic>> verifyOrderPayment({
-    required String orderId,
+    String? orderId,
     required String razorpayOrderId,
     required String razorpayPaymentId,
     required String razorpaySignature,
   }) async {
-    final response = await _api.post(ApiConstants.verifyOrderPayment, data: {
-      'orderId': orderId,
+    final data = <String, dynamic>{
       'razorpayOrderId': razorpayOrderId,
       'razorpayPaymentId': razorpayPaymentId,
       'razorpaySignature': razorpaySignature,
-    });
+    };
+    if (orderId != null && orderId.isNotEmpty) {
+      data['orderId'] = orderId;
+    }
+    final response = await _api.post(ApiConstants.verifyOrderPayment, data: data);
     return Map<String, dynamic>.from(response.data as Map);
   }
 

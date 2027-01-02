@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 
 import '../../../data/models/category_model.dart';
 import '../../../data/repositories/category_repository.dart';
-import '../../../services/session_manager.dart';
 
 /// Shared state for the Flutter Web website chrome (header, mega menu, search).
 /// It reads categories from the existing [CategoryRepository] API.
@@ -19,7 +18,6 @@ class WebShellController extends GetxController {
   void onInit() {
     super.onInit();
     loadCategories();
-    _restoreSessionOnce();
   }
 
   @override
@@ -37,20 +35,6 @@ class WebShellController extends GetxController {
       hasCategoryError.value = true;
     } finally {
       isLoadingCategories.value = false;
-    }
-  }
-
-  /// A direct URL load (for example /products or /cart) skips the splash
-  /// screen, so restore the saved session here to keep auth and cart in sync.
-  Future<void> _restoreSessionOnce() async {
-    if (!Get.isRegistered<SessionManager>()) return;
-    final session = Get.find<SessionManager>();
-    if (session.status.value == SessionStatus.unknown) {
-      try {
-        await session.restoreSession();
-      } catch (_) {
-        // A failed restore is handled by the protected pages.
-      }
     }
   }
 

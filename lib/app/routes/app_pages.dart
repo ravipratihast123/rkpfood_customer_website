@@ -18,7 +18,9 @@ import '../modules/auth/forgot_password/forgot_password_view.dart';
 
 // Adaptive (mobile UI on mobile, website UI on Flutter Web)
 import '../modules/web/adaptive_views.dart';
+import '../modules/web/views/web_auth_check_view.dart';
 import '../modules/web/views/web_not_found_view.dart';
+import 'auth_guard_middleware.dart';
 import '../modules/web/bindings/web_checkout_binding.dart';
 
 // Main
@@ -88,7 +90,14 @@ class AppPages {
 
   static const initial = AppRoutes.splash;
 
-  static final routes = <GetPage>[
+  static final List<GetPage> _baseRoutes = <GetPage>[
+    // Internal website startup gate. It verifies the session before opening
+    // any protected page.
+    GetPage(
+      name: AppRoutes.webAuthCheck,
+      page: () => const WebAuthCheckView(),
+    ),
+
     // ── Website home (Flutter Web) ──────────────────────────────────────
     GetPage(
       name: AppRoutes.webHome,
@@ -320,4 +329,16 @@ class AppPages {
       binding: CompareBinding(),
     ),
   ];
+
+  /// Every non-public website route gets the centralized auth guard.
+  /// Public auth screens remain reachable without a session.
+  static final List<GetPage> routes = _baseRoutes.map((page) {
+    if (AuthGuardMiddleware.publicPaths.contains(page.name)) return page;
+    return GetPage(
+      name: page.name,
+      page: page.page,
+      binding: page.binding,
+      middlewares: [AuthGuardMiddleware(), ...?page.middlewares],
+    );
+  }).toList();
 }

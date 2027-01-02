@@ -292,7 +292,7 @@ class _AuthPromoPanel extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [WebColors.navy, Color(0xFF243B5E)],
+          colors: [WebColors.greenDark, WebColors.green],
         ),
       ),
       child: Column(
@@ -303,12 +303,12 @@ class _AuthPromoPanel extends StatelessWidget {
             width: 46,
             height: 46,
             decoration: BoxDecoration(
-              color: WebColors.amber,
+              color: WebColors.orange,
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(
               Icons.shopping_basket_rounded,
-              color: WebColors.navy,
+              color: Colors.white,
             ),
           ),
           const SizedBox(height: 18),
@@ -331,14 +331,14 @@ class _AuthPromoPanel extends StatelessWidget {
                   const Icon(
                     Icons.check_circle_rounded,
                     size: 18,
-                    color: WebColors.amber,
+                    color: WebColors.orange,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       point,
                       style: const TextStyle(
-                        color: Color(0xFFE2E8F0),
+                        color: WebColors.greenSoft,
                         fontSize: 13.5,
                         height: 1.45,
                       ),

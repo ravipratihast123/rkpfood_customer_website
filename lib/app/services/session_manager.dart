@@ -16,6 +16,8 @@ enum SessionStatus {
   authenticated,
   offlineCached,
   unauthenticated,
+  sessionExpired,
+  loggingOut,
 }
 
 class JwtTokenParser {
@@ -65,6 +67,7 @@ class SessionManager extends GetxService with WidgetsBindingObserver {
 
   final List<FutureOr<void> Function()> _socketDisconnectHooks = [];
   Completer<bool>? _refreshInFlight;
+  Completer<SessionStatus>? _restoreInFlight;
   bool _isHandlingForcedLogout = false;
   Worker? _connectivityWorker;
 
@@ -187,9 +190,28 @@ class SessionManager extends GetxService with WidgetsBindingObserver {
   /// Restores and validates an existing session on app startup.
   /// Never trusts cached local roles without backend verification when online.
   Future<SessionStatus> restoreSession() async {
+    final inFlight = _restoreInFlight;
+    if (inFlight != null) return inFlight.future;
+    final completer = Completer<SessionStatus>();
+    _restoreInFlight = completer;
+    try {
+      final result = await _restoreSessionInternal();
+      if (!completer.isCompleted) completer.complete(result);
+      return result;
+    } catch (error, stackTrace) {
+      if (!completer.isCompleted) completer.completeError(error, stackTrace);
+      rethrow;
+    } finally {
+      _restoreInFlight = null;
+    }
+  }
+
+  Future<SessionStatus> _restoreSessionInternal() async {
     final accessToken = await _secureStorage.getAccessToken();
     final refreshToken = await _secureStorage.getRefreshToken();
     sessionId.value = await _secureStorage.getSessionId();
+    final hadSavedSession = (accessToken != null && accessToken.isNotEmpty) ||
+        (refreshToken != null && refreshToken.isNotEmpty);
 
     if ((accessToken == null || accessToken.isEmpty) &&
         (refreshToken == null || refreshToken.isEmpty)) {
@@ -248,8 +270,11 @@ class SessionManager extends GetxService with WidgetsBindingObserver {
         if (refreshed) {
           return SessionStatus.authenticated;
         }
-        await clearLocalSession();
-        return SessionStatus.unauthenticated;
+        final expiredStatus = hadSavedSession
+            ? SessionStatus.sessionExpired
+            : SessionStatus.unauthenticated;
+        await clearLocalSession(nextStatus: expiredStatus);
+        return expiredStatus;
       } on AuthNetworkException {
         return _enterOfflineCachedMode(
           accessToken: accessToken,
@@ -258,8 +283,14 @@ class SessionManager extends GetxService with WidgetsBindingObserver {
       }
     }
 
-    await clearLocalSession();
-    return SessionStatus.unauthenticated;
+    await clearLocalSession(
+      nextStatus: hadSavedSession
+          ? SessionStatus.sessionExpired
+          : SessionStatus.unauthenticated,
+    );
+    return hadSavedSession
+        ? SessionStatus.sessionExpired
+        : SessionStatus.unauthenticated;
   }
 
   Future<SessionStatus> _enterOfflineCachedMode({
@@ -368,7 +399,7 @@ class SessionManager extends GetxService with WidgetsBindingObserver {
       completer.complete(false);
       return false;
     } on AuthRejectedException {
-      await clearLocalSession();
+      await clearLocalSession(nextStatus: SessionStatus.sessionExpired);
       completer.complete(false);
       return false;
     } on AuthNetworkException {
@@ -403,7 +434,14 @@ class SessionManager extends GetxService with WidgetsBindingObserver {
     }
   }
 
-  Future<void> clearLocalSession() async {
+  /// Marks a logout as in progress so protected screens close immediately.
+  void markLoggingOut() {
+    status.value = SessionStatus.loggingOut;
+  }
+
+  Future<void> clearLocalSession({
+    SessionStatus nextStatus = SessionStatus.unauthenticated,
+  }) async {
     await disconnectSockets();
     await _secureStorage.clearSession();
     _storage.userData = null;
@@ -413,14 +451,18 @@ class SessionManager extends GetxService with WidgetsBindingObserver {
     sessionId.value = null;
     isServerVerified.value = false;
     isOfflineSession.value = false;
-    status.value = SessionStatus.unauthenticated;
+    status.value = nextStatus;
   }
 
-  Future<void> forceRedirectToLogin() async {
+  Future<void> forceRedirectToLogin({bool expired = false}) async {
     if (_isHandlingForcedLogout) return;
     _isHandlingForcedLogout = true;
     try {
-      await clearLocalSession();
+      await clearLocalSession(
+        nextStatus: expired
+            ? SessionStatus.sessionExpired
+            : SessionStatus.unauthenticated,
+      );
       if (Get.currentRoute != AppRoutes.login) {
         Get.offAllNamed(AppRoutes.login);
       }

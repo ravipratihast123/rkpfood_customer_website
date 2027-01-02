@@ -7,7 +7,9 @@ import '../../../data/models/product_model.dart';
 import '../../cart/cart_controller.dart';
 import 'web_theme.dart';
 
-/// Product tile for the Flutter Web grids with a smooth desktop hover lift.
+/// Product card for the Flutter Web storefront matching the fresh green grocery
+/// layout: top-right discount pill, clean studio photo, green price, MRP
+/// strikethrough, and compact green add-to-cart icon button.
 class WebProductCard extends StatefulWidget {
   const WebProductCard({super.key, required this.product});
 
@@ -52,23 +54,24 @@ class _WebProductCardState extends State<WebProductCard> {
       child: GestureDetector(
         onTap: _open,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 190),
+          duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,
-          transform: Matrix4.translationValues(0, _hovered ? -4 : 0, 0),
+          transform: Matrix4.translationValues(0, _hovered ? -3 : 0, 0),
           decoration: BoxDecoration(
             color: WebColors.card,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: _hovered
-                  ? WebColors.indigo.withValues(alpha: 0.35)
+                  ? WebColors.green.withValues(alpha: 0.45)
                   : WebColors.line,
+              width: _hovered ? 1.2 : 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF0F172A)
-                    .withValues(alpha: _hovered ? 0.13 : 0.04),
-                blurRadius: _hovered ? 26 : 12,
-                offset: Offset(0, _hovered ? 12 : 4),
+                color: const Color(0xFF142415)
+                    .withValues(alpha: _hovered ? 0.10 : 0.04),
+                blurRadius: _hovered ? 22 : 10,
+                offset: Offset(0, _hovered ? 8 : 3),
               ),
             ],
           ),
@@ -80,46 +83,64 @@ class _WebProductCardState extends State<WebProductCard> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (image.isNotEmpty)
-                      CachedNetworkImage(
-                        imageUrl: image,
-                        fit: BoxFit.cover,
-                        memCacheWidth: 420,
-                        placeholder: (_, __) => Container(
-                          color: const Color(0xFFF1F5F9),
-                        ),
-                        errorWidget: (_, __, ___) => const _ImageFallback(),
-                      )
-                    else
-                      const _ImageFallback(),
+                    Container(
+                      color: Colors.white,
+                      padding: const EdgeInsets.all(10),
+                      child: image.isNotEmpty
+                          ? CachedNetworkImage(
+                              imageUrl: image,
+                              fit: BoxFit.contain,
+                              memCacheWidth: 420,
+                              placeholder: (_, __) => Container(
+                                color: const Color(0xFFF4F8F4),
+                              ),
+                              errorWidget: (_, __, ___) =>
+                                  const _ImageFallback(),
+                            )
+                          : const _ImageFallback(),
+                    ),
                     if (discount > 0)
                       Positioned(
-                        top: 10,
-                        left: 10,
-                        child: WebTag(
-                          label: '$discount% OFF',
-                          color: WebColors.danger,
-                          background: const Color(0xFFFEE2E2),
-                        ),
-                      ),
-                    if (!inStock)
-                      Positioned(
-                        top: 10,
-                        right: 10,
+                        top: 8,
+                        right: 8,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: WebColors.navy.withValues(alpha: 0.85),
+                            color: WebColors.green,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '$discount% OFF',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (!inStock)
+                      Positioned(
+                        bottom: 8,
+                        left: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF142415).withValues(alpha: 0.8),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: const Text(
                             'Out of stock',
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: 11,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -129,104 +150,77 @@ class _WebProductCardState extends State<WebProductCard> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if ((product.brand?.name ?? '').isNotEmpty)
-                      Text(
-                        product.brand!.name!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: WebColors.indigo,
-                        ),
-                      ),
-                    const SizedBox(height: 2),
                     Text(
                       product.name ?? 'Product',
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 13.5,
-                        height: 1.3,
-                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                        fontWeight: FontWeight.w700,
                         color: WebColors.text,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        const Icon(
-                          Icons.star_rounded,
-                          size: 15,
-                          color: WebColors.amber,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          product.rating > 0
-                              ? '${product.rating.toStringAsFixed(1)} (${product.reviewCount})'
-                              : 'New',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: WebColors.muted,
+                        Expanded(
+                          child: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 2,
+                            children: [
+                              Text(
+                                formatMoney(product.price),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: WebColors.greenDark,
+                                ),
+                              ),
+                              if (product.compareAtPrice != null &&
+                                  product.compareAtPrice! > product.price)
+                                Text(
+                                  formatMoney(product.compareAtPrice!),
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: WebColors.muted,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          formatMoney(product.price),
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: WebColors.text,
-                          ),
-                        ),
-                        if (product.compareAtPrice != null &&
-                            product.compareAtPrice! > product.price) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            formatMoney(product.compareAtPrice!),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: WebColors.muted,
-                              decoration: TextDecoration.lineThrough,
+                        const SizedBox(width: 6),
+                        Tooltip(
+                          message: inStock ? 'Add to cart' : 'Out of stock',
+                          child: Material(
+                            color: inStock
+                                ? WebColors.green
+                                : const Color(0xFFD5DED5),
+                            borderRadius: BorderRadius.circular(8),
+                            child: InkWell(
+                              onTap: inStock ? _addToCart : null,
+                              borderRadius: BorderRadius.circular(8),
+                              child: const SizedBox(
+                                width: 34,
+                                height: 32,
+                                child: Icon(
+                                  Icons.add_shopping_cart_rounded,
+                                  color: Colors.white,
+                                  size: 17,
+                                ),
+                              ),
                             ),
                           ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 36,
-                      child: FilledButton(
-                        onPressed: inStock ? _addToCart : null,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: WebColors.amber,
-                          foregroundColor: WebColors.navy,
-                          disabledBackgroundColor:
-                              const Color(0xFFE2E8F0),
-                          disabledForegroundColor: WebColors.muted,
-                          padding: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                          ),
                         ),
-                        child: Text(inStock ? 'Add to cart' : 'Unavailable'),
-                      ),
+                      ],
                     ),
                   ],
                 ),
@@ -245,12 +239,15 @@ class _ImageFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFF1F5F9),
+      decoration: BoxDecoration(
+        color: WebColors.greenSoft,
+        borderRadius: BorderRadius.circular(10),
+      ),
       alignment: Alignment.center,
       child: const Icon(
-        Icons.image_outlined,
-        size: 38,
-        color: Color(0xFF94A3B8),
+        Icons.eco_outlined,
+        size: 36,
+        color: WebColors.green,
       ),
     );
   }

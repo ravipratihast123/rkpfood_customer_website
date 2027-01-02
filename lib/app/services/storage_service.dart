@@ -75,6 +75,18 @@ class StorageService extends GetxService {
   bool? getBool(String key) => _box.read<bool>(key);
   void setBool(String key, bool value) => _box.write(key, value);
 
+  // Last pending Razorpay order ID (non-secret reference for interrupted payment recovery).
+  static const String _pendingRzpOrderKey = 'pending_razorpay_order_id';
+
+  String? get pendingRazorpayOrderId => _box.read<String>(_pendingRzpOrderKey);
+  set pendingRazorpayOrderId(String? value) {
+    if (value != null && value.trim().isNotEmpty) {
+      _box.write(_pendingRzpOrderKey, value.trim());
+    } else {
+      _box.remove(_pendingRzpOrderKey);
+    }
+  }
+
   // Recently viewed products (ids only; products are always re-fetched from
   // the API so nothing stale is rendered).
   static const String _recentlyViewedKey = 'recently_viewed_products';

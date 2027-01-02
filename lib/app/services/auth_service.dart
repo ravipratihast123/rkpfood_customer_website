@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter/foundation.dart';
@@ -11,6 +12,7 @@ import 'api_client.dart';
 import 'secure_storage_service.dart';
 import 'session_manager.dart';
 import 'storage_service.dart';
+import '../modules/profile/profile_controller.dart';
 
 class AuthService extends GetxService {
   fb.FirebaseAuth? get _firebaseAuth {
@@ -37,6 +39,8 @@ class AuthService extends GetxService {
   final SessionManager _session = Get.find<SessionManager>();
 
   final Rx<UserModel?> currentUser = Rx<UserModel?>(null);
+  final RxString firebasePhotoUrl = ''.obs;
+  StreamSubscription<fb.User?>? _firebaseAuthSubscription;
   bool get isLoggedIn => currentUser.value != null || _session.hasActiveSession;
   bool get isServerVerified => _session.isServerVerified.value;
   bool get isOfflineSession => _session.isOfflineSession.value;
@@ -49,6 +53,22 @@ class AuthService extends GetxService {
       currentUser.value = user;
     });
     _loadSavedUser();
+    try {
+      final auth = _firebaseAuth;
+      if (auth != null) {
+        firebasePhotoUrl.value = auth.currentUser?.photoURL ?? '';
+        _firebaseAuthSubscription = auth.authStateChanges().listen((user) {
+          firebasePhotoUrl.value = user?.photoURL ?? '';
+        });
+      }
+    } catch (_) {}
+  }
+
+  @override
+  void onClose() {
+    _firebaseAuthSubscription?.cancel();
+    _firebaseAuthSubscription = null;
+    super.onClose();
   }
 
   void _loadSavedUser() {
@@ -587,6 +607,8 @@ class AuthService extends GetxService {
   }
 
   Future<void> logout({bool allDevices = false}) async {
+    // Keep protected screens closed while the server and Firebase sign-out run.
+    _session.markLoggingOut();
     final accessToken = await _secureStorage.getAccessToken();
     final refreshToken = await _secureStorage.getRefreshToken();
     final sid = await _secureStorage.getSessionId();
@@ -615,6 +637,13 @@ class AuthService extends GetxService {
 
     await _session.clearLocalSession();
     currentUser.value = null;
+    firebasePhotoUrl.value = '';
+
+    try {
+      if (Get.isRegistered<ProfileController>()) {
+        Get.delete<ProfileController>(force: true);
+      }
+    } catch (_) {}
 
     if (Get.currentRoute != AppRoutes.login) {
       Get.offAllNamed(AppRoutes.login);

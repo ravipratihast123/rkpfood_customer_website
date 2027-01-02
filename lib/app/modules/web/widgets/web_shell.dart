@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../core/utils/formatters.dart';
+import '../../../core/utils/profile_photo.dart';
+import '../../../data/models/user_model.dart';
 import '../../../data/models/category_model.dart';
 import '../../../routes/app_routes.dart';
 import '../../auth/auth_controller.dart';
 import '../../cart/cart_controller.dart';
+import '../../wishlist/wishlist_controller.dart';
 import '../controllers/web_shell_controller.dart';
 import 'web_theme.dart';
 
-/// Website chrome: top bar with search, category mega menu, nav links and
-/// footer. Wraps every Flutter Web page.
+/// Website chrome: top announcement strip, white logo/search/actions header,
+/// green category navigation bar, and fresh forest-green footer.
 class WebShell extends StatelessWidget {
   const WebShell({super.key, required this.child});
 
@@ -63,6 +67,78 @@ class WebShell extends StatelessWidget {
   }
 }
 
+class _AnnouncementBar extends StatelessWidget {
+  const _AnnouncementBar({required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final padding = WebBreakpoints.pagePadding(context, width);
+
+    return Container(
+      color: WebColors.greenDark,
+      height: 32,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1360),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: padding),
+            child: Row(
+              mainAxisAlignment: compact
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.spaceBetween,
+              children: [
+                const _AnnouncementItem(
+                  icon: Icons.local_shipping_outlined,
+                  text: 'Free Delivery on Orders Above ₹500',
+                ),
+                if (!compact) ...const [
+                  _AnnouncementItem(
+                    icon: Icons.eco_outlined,
+                    text: 'Fresh & Healthy Products',
+                  ),
+                  _AnnouncementItem(
+                    icon: Icons.headset_mic_outlined,
+                    text: '24/7 Customer Support',
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AnnouncementItem extends StatelessWidget {
+  const _AnnouncementItem({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: Colors.white, size: 14),
+        const SizedBox(width: 6),
+        Text(
+          text,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _WebHeader extends StatelessWidget {
   const _WebHeader({this.shell});
 
@@ -71,16 +147,18 @@ class _WebHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final compact = width < 1024;
+    final compact = width < 960;
 
     return Material(
-      color: WebColors.navy,
+      color: Colors.white,
       child: Column(
         children: [
-          Padding(
+          _AnnouncementBar(compact: compact),
+          Container(
+            color: Colors.white,
             padding: EdgeInsets.symmetric(
               horizontal: WebBreakpoints.pagePadding(context, width),
-              vertical: 12,
+              vertical: compact ? 10 : 12,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -91,13 +169,12 @@ class _WebHeader extends StatelessWidget {
                       children: [
                         _BrandMark(onTap: () => Get.offNamed(AppRoutes.webHome)),
                         if (!compact) ...[
-                          const SizedBox(width: 24),
+                          const SizedBox(width: 28),
                           Expanded(child: _SearchBox(shell: shell)),
-                        ],
-                        const SizedBox(width: 16),
-                        if (!compact) const _HeaderActions(),
-                        if (compact) const Spacer(),
-                        if (compact) const _HeaderActions(compact: true),
+                          const SizedBox(width: 24),
+                        ] else
+                          const Spacer(),
+                        _HeaderActions(compact: compact),
                       ],
                     ),
                     if (compact) ...[
@@ -127,49 +204,79 @@ class _BrandMark extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [WebColors.amber, Color(0xFFEA580C)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                shape: BoxShape.circle,
+                color: WebColors.greenSoft,
+                border: Border.all(
+                  color: WebColors.green.withValues(alpha: 0.3),
+                  width: 1.5,
                 ),
-                borderRadius: BorderRadius.circular(11),
               ),
-              child: const Icon(
-                Icons.shopping_basket_rounded,
-                color: Colors.white,
-                size: 22,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  const Icon(
+                    Icons.eco_rounded,
+                    color: WebColors.green,
+                    size: 28,
+                  ),
+                  Positioned(
+                    bottom: 8,
+                    child: Container(
+                      width: 18,
+                      height: 18,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: WebColors.orange,
+                      ),
+                      child: const Icon(
+                        Icons.apple_rounded,
+                        color: Colors.white,
+                        size: 13,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 10),
-            const Column(
+            Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'R.K.P Food',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                    height: 1.05,
+                RichText(
+                  text: const TextSpan(
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      height: 1.05,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: 'R.K. ',
+                        style: TextStyle(color: WebColors.orange),
+                      ),
+                      TextSpan(
+                        text: 'Fruit Store',
+                        style: TextStyle(color: WebColors.greenDark),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  'GROCERIES & MORE',
+                const Text(
+                  'Freshness at Your Doorstep',
                   style: TextStyle(
-                    color: Color(0xFFFCD34D),
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.4,
+                    color: WebColors.muted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -190,16 +297,15 @@ class _SearchBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = shell?.searchController;
     return Container(
-      height: 42,
+      height: 44,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFCEDACD)),
       ),
       child: Row(
         children: [
-          const SizedBox(width: 12),
-          const Icon(Icons.search_rounded, color: WebColors.muted, size: 20),
-          const SizedBox(width: 8),
+          const SizedBox(width: 14),
           Expanded(
             child: TextField(
               controller: controller,
@@ -220,9 +326,9 @@ class _SearchBox extends StatelessWidget {
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                hintText: 'Search products, brands and categories',
-                hintStyle: TextStyle(fontSize: 14, color: WebColors.muted),
-                contentPadding: EdgeInsets.symmetric(vertical: 10),
+                hintText: 'Search for fruits, dry fruits, vegetables...',
+                hintStyle: TextStyle(fontSize: 13.5, color: WebColors.muted),
+                contentPadding: EdgeInsets.symmetric(vertical: 11),
               ),
             ),
           ),
@@ -237,17 +343,17 @@ class _SearchBox extends StatelessWidget {
               right: Radius.circular(9),
             ),
             child: Container(
-              width: 52,
-              height: 42,
+              width: 54,
+              height: 44,
               decoration: const BoxDecoration(
-                color: WebColors.amber,
+                color: WebColors.green,
                 borderRadius: BorderRadius.horizontal(
                   right: Radius.circular(9),
                 ),
               ),
               child: const Icon(
                 Icons.search_rounded,
-                color: WebColors.navy,
+                color: Colors.white,
                 size: 22,
               ),
             ),
@@ -271,40 +377,31 @@ class _HeaderActions extends StatelessWidget {
     final auth = Get.isRegistered<AuthController>()
         ? Get.find<AuthController>()
         : null;
+    final wishlist = Get.isRegistered<WishlistController>()
+        ? Get.find<WishlistController>()
+        : null;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (auth != null)
+        if (!compact && wishlist != null)
           Obx(() {
-            final user = auth.currentUser.value;
-            final loggedIn = auth.isLoggedIn && user != null;
-            final name = user?.name?.trim() ?? '';
-            final firstName =
-                name.isNotEmpty ? name.split(' ').first : 'Account';
-            return _HeaderLink(
-              icon: Icons.person_outline_rounded,
-              title: loggedIn ? firstName : 'Sign in',
-              subtitle: loggedIn ? 'My account' : 'Account',
+            final count = wishlist.wishlistItems.length;
+            return _HeaderActionItem(
+              icon: Icons.favorite_border_rounded,
+              title: 'Wishlist',
+              subtitle: '($count)',
               compact: compact,
-              onTap: () => Get.toNamed(
-                loggedIn ? AppRoutes.account : AppRoutes.login,
-              ),
+              onTap: () => Get.toNamed(AppRoutes.wishlist),
             );
           }),
-        _HeaderLink(
-          icon: Icons.receipt_long_outlined,
-          title: 'Orders',
-          subtitle: 'Returns',
-          compact: compact,
-          onTap: () => Get.toNamed(AppRoutes.orders),
-        ),
         if (cart != null)
           Obx(() {
             final count = cart.itemCount;
+            final total = cart.cart.value?.totalAmount ?? 0;
             return InkWell(
               onTap: () => Get.toNamed(AppRoutes.cart),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Row(
@@ -315,27 +412,32 @@ class _HeaderActions extends StatelessWidget {
                       children: [
                         const Icon(
                           Icons.shopping_cart_outlined,
-                          color: Colors.white,
-                          size: 28,
+                          color: WebColors.text,
+                          size: 26,
                         ),
                         if (count > 0)
                           Positioned(
-                            top: -8,
-                            right: -10,
+                            top: -7,
+                            right: -9,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 5,
-                                vertical: 1,
+                                vertical: 1.5,
                               ),
-                              decoration: BoxDecoration(
-                                color: WebColors.amber,
-                                borderRadius: BorderRadius.circular(10),
+                              decoration: const BoxDecoration(
+                                color: WebColors.offerRed,
+                                shape: BoxShape.circle,
                               ),
+                              constraints: const BoxConstraints(
+                                minWidth: 18,
+                                minHeight: 18,
+                              ),
+                              alignment: Alignment.center,
                               child: Text(
-                                count > 99 ? '99+' : '$count',
+                                count > 99 ? '99' : '$count',
                                 style: const TextStyle(
-                                  color: WebColors.navy,
-                                  fontSize: 11,
+                                  color: Colors.white,
+                                  fontSize: 10,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -344,14 +446,30 @@ class _HeaderActions extends StatelessWidget {
                       ],
                     ),
                     if (!compact) ...[
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Cart',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Cart',
+                            style: TextStyle(
+                              color: WebColors.text,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              height: 1.15,
+                            ),
+                          ),
+                          Text(
+                            formatMoney(total),
+                            style: const TextStyle(
+                              color: WebColors.greenDark,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ],
@@ -359,13 +477,381 @@ class _HeaderActions extends StatelessWidget {
               ),
             );
           }),
+        if (auth != null)
+          Obx(() {
+            final user = auth.currentUser.value;
+            final loggedIn = auth.canAccessWebsite && user != null;
+            if (!loggedIn) {
+              return _GuestAuthButtons(compact: compact);
+            }
+            return _AccountMenu(
+              compact: compact,
+              auth: auth,
+              user: user,
+            );
+          })
+        else
+          _GuestAuthButtons(compact: compact),
       ],
     );
   }
 }
 
-class _HeaderLink extends StatelessWidget {
-  const _HeaderLink({
+class _GuestAuthButtons extends StatelessWidget {
+  const _GuestAuthButtons({required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    if (compact) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextButton(
+            onPressed: () => Get.toNamed(AppRoutes.login),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 36),
+            ),
+            child: const Text(
+              'Login',
+              style: TextStyle(
+                color: WebColors.greenDark,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          OutlinedButton(
+            onPressed: () => Get.toNamed(AppRoutes.register),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: WebColors.greenDark,
+              side: const BorderSide(color: WebColors.green),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 36),
+            ),
+            child: const Text(
+              'Register',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextButton(
+          onPressed: () => Get.toNamed(AppRoutes.login),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            minimumSize: const Size(0, 36),
+          ),
+          child: const Text(
+            'Login',
+            style: TextStyle(
+              color: WebColors.text,
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        FilledButton(
+          onPressed: () => Get.toNamed(AppRoutes.register),
+          style: FilledButton.styleFrom(
+            backgroundColor: WebColors.green,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            minimumSize: const Size(0, 38),
+          ),
+          child: const Text(
+            'Register',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AccountMenu extends StatelessWidget {
+  const _AccountMenu({
+    required this.compact,
+    required this.auth,
+    required this.user,
+  });
+
+  final bool compact;
+  final AuthController auth;
+  final UserModel user;
+
+  Future<void> _handleAction(BuildContext context, String value) async {
+    switch (value) {
+      case 'profile':
+        Get.toNamed(AppRoutes.account);
+        break;
+      case 'orders':
+        Get.toNamed(AppRoutes.orders);
+        break;
+      case 'addresses':
+        Get.toNamed(AppRoutes.address);
+        break;
+      case 'wishlist':
+        Get.toNamed(AppRoutes.wishlist);
+        break;
+      case 'logout':
+        final ok = await Get.dialog<bool>(
+          AlertDialog(
+            title: const Text('Logout'),
+            content: const Text('Are you sure you want to logout?'),
+            actions: [
+              TextButton(
+                onPressed: () => Get.back(result: false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Get.back(result: true),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                child: const Text('Logout'),
+              ),
+            ],
+          ),
+        );
+        if (ok == true) await auth.logout();
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = user.name?.trim() ?? '';
+    final displayName = name.isNotEmpty ? name : 'Account';
+    final firstName = name.isNotEmpty ? name.split(' ').first : 'Account';
+    final photoUrl = resolveProfilePhotoUrl(user, auth.firebasePhotoUrl.value);
+    final email = user.email?.trim() ?? '';
+
+    return PopupMenuButton<String>(
+      tooltip: 'Account menu',
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 8),
+      onSelected: (value) => _handleAction(context, value),
+      itemBuilder: (context) => <PopupMenuEntry<String>>[
+        PopupMenuItem<String>(
+          enabled: false,
+          child: SizedBox(
+            width: 230,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  displayName,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    color: WebColors.text,
+                  ),
+                ),
+                if (email.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      email,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: WebColors.muted,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Customer account',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: WebColors.green,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem<String>(
+          value: 'profile',
+          child: _AccountMenuItem(
+            icon: Icons.person_outline_rounded,
+            label: 'My Profile',
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'orders',
+          child: _AccountMenuItem(
+            icon: Icons.receipt_long_outlined,
+            label: 'My Orders',
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'addresses',
+          child: _AccountMenuItem(
+            icon: Icons.location_on_outlined,
+            label: 'My Addresses',
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'wishlist',
+          child: _AccountMenuItem(
+            icon: Icons.favorite_border_rounded,
+            label: 'Wishlist',
+          ),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem<String>(
+          value: 'logout',
+          child: _AccountMenuItem(
+            icon: Icons.logout_rounded,
+            label: 'Logout',
+            color: WebColors.danger,
+          ),
+        ),
+      ],
+      child: compact
+          ? _ProfileAvatar(name: displayName, photoUrl: photoUrl, size: 38)
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ProfileAvatar(
+                  name: displayName,
+                  photoUrl: photoUrl,
+                  size: 36,
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      firstName,
+                      style: const TextStyle(
+                        color: WebColors.text,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.15,
+                      ),
+                    ),
+                    const Text(
+                      'My Account',
+                      style: TextStyle(
+                        color: WebColors.muted,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.2,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: WebColors.muted,
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _AccountMenuItem extends StatelessWidget {
+  const _AccountMenuItem({
+    required this.icon,
+    required this.label,
+    this.color = WebColors.text,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: color),
+        const SizedBox(width: 10),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileAvatar extends StatelessWidget {
+  const _ProfileAvatar({
+    required this.name,
+    required this.photoUrl,
+    this.size = 36,
+  });
+
+  final String name;
+  final String photoUrl;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'C';
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: WebColors.greenSoft,
+        border: Border.all(
+          color: WebColors.green.withValues(alpha: 0.35),
+          width: 1.5,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: photoUrl.isEmpty
+          ? Center(
+              child: Text(
+                initial,
+                style: TextStyle(
+                  fontSize: size * 0.38,
+                  fontWeight: FontWeight.w800,
+                  color: WebColors.green,
+                ),
+              ),
+            )
+          : Image.network(
+              photoUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Center(
+                child: Text(
+                  initial,
+                  style: TextStyle(
+                    fontSize: size * 0.38,
+                    fontWeight: FontWeight.w800,
+                    color: WebColors.green,
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+class _HeaderActionItem extends StatelessWidget {
+  const _HeaderActionItem({
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -383,34 +869,35 @@ class _HeaderLink extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 10, vertical: 6),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: Colors.white, size: compact ? 26 : 22),
+            Icon(icon, color: WebColors.text, size: compact ? 23 : 22),
             if (!compact) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: 7),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    subtitle,
+                    title,
                     style: const TextStyle(
-                      color: Color(0xFFCBD5E1),
-                      fontSize: 10.5,
-                      height: 1.1,
+                      color: WebColors.text,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
                     ),
                   ),
                   Text(
-                    title,
+                    subtitle,
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      height: 1.25,
+                      color: WebColors.muted,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
                     ),
                   ),
                 ],
@@ -429,61 +916,61 @@ class _NavBar extends StatelessWidget {
   final WebShellController? shell;
   final bool compact;
 
+  Widget _buildList(double padding, List<CategoryModel> dynamicCats) {
+    return ListView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: padding),
+      children: [
+        _MegaMenuButton(shell: shell),
+        const SizedBox(width: 6),
+        _NavLink(
+          icon: Icons.home_rounded,
+          label: 'Home',
+          onTap: () => Get.offNamed(AppRoutes.webHome),
+        ),
+        for (final cat in dynamicCats)
+          _NavLink(
+            label: cat.name ?? 'Category',
+            onTap: () => WebShell.openCategory(cat),
+          ),
+        _NavLink(
+          label: 'Offers',
+          onTap: () => Get.toNamed(
+            '/products?sort=-price&title=Special%20Offers',
+          ),
+        ),
+        _NavLink(
+          label: 'Orders',
+          onTap: () => Get.toNamed(AppRoutes.orders),
+        ),
+        _NavLink(
+          label: 'Support',
+          onTap: () => Get.toNamed(AppRoutes.support),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final padding = WebBreakpoints.pagePadding(context, width);
+    final controller = shell;
 
     return Container(
-      color: WebColors.navySoft,
+      color: WebColors.green,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1360),
           child: SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.symmetric(horizontal: padding),
-              children: [
-                _MegaMenuButton(shell: shell),
-                _NavLink(
-                  label: 'Home',
-                  onTap: () => Get.offNamed(AppRoutes.webHome),
-                ),
-                _NavLink(
-                  label: 'All Products',
-                  onTap: () => Get.toNamed(AppRoutes.products),
-                ),
-                _NavLink(
-                  label: 'Categories',
-                  onTap: () => Get.toNamed(AppRoutes.categories),
-                ),
-                _NavLink(
-                  label: 'Best Deals',
-                  onTap: () => Get.toNamed(
-                    '/products?sort=-price&title=Best%20Deals',
-                  ),
-                ),
-                _NavLink(
-                  label: 'New Arrivals',
-                  onTap: () => Get.toNamed(
-                    '/products?sort=-createdAt&title=New%20Arrivals',
-                  ),
-                ),
-                _NavLink(
-                  label: 'Top Rated',
-                  onTap: () => Get.toNamed(
-                    '/products?sort=-rating&title=Top%20Rated',
-                  ),
-                ),
-                if (!compact)
-                  const _NavLink(
-                    label: 'GST Invoices | Verified Sellers',
-                    onTap: null,
-                    muted: true,
-                  ),
-              ],
-            ),
+            height: 46,
+            child: controller == null
+                ? _buildList(padding, const [])
+                : Obx(() {
+                    final dynamicCats =
+                        controller.categories.toList().take(4).toList();
+                    return _buildList(padding, dynamicCats);
+                  }),
           ),
         ),
       ),
@@ -495,12 +982,12 @@ class _NavLink extends StatelessWidget {
   const _NavLink({
     required this.label,
     required this.onTap,
-    this.muted = false,
+    this.icon,
   });
 
   final String label;
   final VoidCallback? onTap;
-  final bool muted;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -508,14 +995,23 @@ class _NavLink extends StatelessWidget {
       onTap: onTap,
       child: Container(
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: muted ? const Color(0xFF94A3B8) : Colors.white,
-            fontSize: 13,
-            fontWeight: muted ? FontWeight.w500 : FontWeight.w600,
-          ),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, color: Colors.white, size: 17),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -533,20 +1029,9 @@ class _MegaMenuButton extends StatelessWidget {
     if (controller == null) return const SizedBox.shrink();
 
     return Obx(() {
-      final categories = controller.categories;
-      if (controller.isLoadingCategories.value && categories.isEmpty) {
-        return const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12),
-          child: Center(
-            child: SizedBox(
-              width: 90,
-              child: WebSkeleton(height: 12, radius: 4),
-            ),
-          ),
-        );
-      }
+      final categories = controller.categories.toList();
       return PopupMenuButton<String>(
-        tooltip: 'Shop by category',
+        tooltip: 'All Categories',
         position: PopupMenuPosition.under,
         onSelected: (value) {
           final parts = value.split('|');
@@ -582,9 +1067,9 @@ class _MegaMenuButton extends StatelessWidget {
                 child: Row(
                   children: [
                     const Icon(
-                      Icons.category_outlined,
+                      Icons.eco_outlined,
                       size: 18,
-                      color: WebColors.indigo,
+                      color: WebColors.green,
                     ),
                     const SizedBox(width: 10),
                     Text(
@@ -616,25 +1101,25 @@ class _MegaMenuButton extends StatelessWidget {
         },
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          color: WebColors.amber,
+          color: WebColors.greenDark,
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.menu_rounded, size: 18, color: WebColors.navy),
-              SizedBox(width: 6),
+              Icon(Icons.menu_rounded, size: 18, color: Colors.white),
+              SizedBox(width: 8),
               Text(
                 'All Categories',
                 style: TextStyle(
-                  color: WebColors.navy,
+                  color: Colors.white,
                   fontSize: 13,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              SizedBox(width: 2),
+              SizedBox(width: 4),
               Icon(
                 Icons.keyboard_arrow_down_rounded,
                 size: 18,
-                color: WebColors.navy,
+                color: Colors.white,
               ),
             ],
           ),
@@ -657,18 +1142,18 @@ class _WebFooter extends StatelessWidget {
       ('Home', () => Get.offNamed(AppRoutes.webHome)),
       ('All Products', () => Get.toNamed(AppRoutes.products)),
       ('Categories', () => Get.toNamed(AppRoutes.categories)),
-      ('Best Deals', () => Get.toNamed('/products?sort=-price&title=Best%20Deals')),
+      ('Special Offers', () => Get.toNamed('/products?sort=-price&title=Special%20Offers')),
     ];
     final accountLinks = <(String, VoidCallback)>[
-      ('Sign in', () => Get.toNamed(AppRoutes.login)),
-      ('Create account', () => Get.toNamed(AppRoutes.register)),
-      ('My account', () => Get.toNamed(AppRoutes.account)),
-      ('My orders', () => Get.toNamed(AppRoutes.orders)),
+      ('Login', () => Get.toNamed(AppRoutes.login)),
+      ('Register', () => Get.toNamed(AppRoutes.register)),
+      ('Wishlist', () => Get.toNamed(AppRoutes.wishlist)),
+      ('My Orders', () => Get.toNamed(AppRoutes.orders)),
       ('Cart', () => Get.toNamed(AppRoutes.cart)),
     ];
 
     return Container(
-      color: WebColors.navy,
+      color: WebColors.greenDark,
       margin: const EdgeInsets.only(top: 32),
       child: Center(
         child: ConstrainedBox(
@@ -705,20 +1190,20 @@ class _WebFooter extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _FooterTitle('Help'),
+                            _FooterTitle('Customer Support'),
                             SizedBox(height: 12),
                             Text(
                               'support@email.ravi.com',
                               style: TextStyle(
-                                color: Color(0xFFCBD5E1),
+                                color: Color(0xFFE3F3E4),
                                 fontSize: 13,
                               ),
                             ),
                             SizedBox(height: 8),
                             Text(
-                              'Secure payments with Razorpay, Wallet and Cash on Delivery.',
+                              'Freshness guaranteed. Pay securely via Razorpay, Wallet or Cash on Delivery.',
                               style: TextStyle(
-                                color: Color(0xFF94A3B8),
+                                color: Color(0xFFC3E4C5),
                                 fontSize: 12.5,
                                 height: 1.5,
                               ),
@@ -729,11 +1214,11 @@ class _WebFooter extends StatelessWidget {
                     ],
                   ),
                 const SizedBox(height: 26),
-                const Divider(color: Color(0xFF25344D), height: 1),
+                const Divider(color: Color(0xFF287C2D), height: 1),
                 const SizedBox(height: 16),
                 const Text(
-                  '© 2026 R.K.P Food Pvt Ltd. All rights reserved.',
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                  '© 2027 R.K. Fruit Store / R.K.P Food Pvt Ltd. All rights reserved.',
+                  style: TextStyle(color: Color(0xFFC3E4C5), fontSize: 12),
                 ),
               ],
             ),
@@ -755,10 +1240,10 @@ class _FooterBrand extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.shopping_basket_rounded, color: WebColors.amber, size: 24),
+            Icon(Icons.eco_rounded, color: WebColors.orange, size: 24),
             SizedBox(width: 8),
             Text(
-              'R.K.P Food',
+              'R.K. Fruit Store',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 18,
@@ -769,8 +1254,8 @@ class _FooterBrand extends StatelessWidget {
         ),
         SizedBox(height: 10),
         Text(
-          'Your everyday online store for groceries, snacks, beverages and home essentials from verified sellers.',
-          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13, height: 1.55),
+          'Fresh fruits, vegetables, dry fruits and daily essentials delivered straight to your doorstep from verified sellers.',
+          style: TextStyle(color: Color(0xFFC3E4C5), fontSize: 13, height: 1.55),
         ),
       ],
     );
@@ -815,7 +1300,7 @@ class _FooterLinks extends StatelessWidget {
               onTap: link.$2,
               child: Text(
                 link.$1,
-                style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 13),
+                style: const TextStyle(color: Color(0xFFE3F3E4), fontSize: 13),
               ),
             ),
           ),

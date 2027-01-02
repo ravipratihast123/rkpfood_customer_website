@@ -13,6 +13,7 @@ import 'app/core/utils/url_strategy.dart';
 
 import 'app/routes/app_pages.dart';
 import 'app/routes/app_routes.dart';
+import 'app/routes/auth_guard_middleware.dart';
 import 'app/modules/web/adaptive_views.dart';
 import 'app/theme/app_theme.dart';
 import 'app/bindings/initial_binding.dart';
@@ -75,6 +76,8 @@ void main() async {
 
   // Clean browser URLs on Flutter Web; no-op on mobile.
   configureWebUrlStrategy();
+  // Keep the requested browser URL before Flutter routes to the auth gate.
+  AuthGuardMiddleware.captureInitialLocation();
 
   // Initialize core storage services safely before UI boots
   if (!Get.isRegistered<SecureStorageService>()) {
@@ -114,7 +117,7 @@ class MyApp extends StatelessWidget {
         fallbackLocale: LocaleService.hindiLocale,
         supportedLocales: RkpLocaleSupport.supportedLocales,
         localizationsDelegates: RkpLocaleSupport.delegates,
-        initialRoute: kIsWeb ? AppRoutes.webHome : AppPages.initial,
+        initialRoute: kIsWeb ? AppRoutes.webAuthCheck : AppPages.initial,
         getPages: AppPages.routes,
         unknownRoute: GetPage(
           name: '/notfound',
