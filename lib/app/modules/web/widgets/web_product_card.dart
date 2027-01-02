@@ -37,6 +37,10 @@ class _WebProductCardState extends State<WebProductCard> {
     final id = product.id;
     final cart = _cart;
     if (id == null || cart == null) return;
+    if (product.variants.isNotEmpty) {
+      _open();
+      return;
+    }
     await cart.addToCart(productId: id, quantity: 1);
   }
 
