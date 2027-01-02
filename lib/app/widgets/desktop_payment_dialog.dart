@@ -297,7 +297,8 @@ class _DesktopPaymentDialogState extends State<_DesktopPaymentDialog>
       case DesktopPaymentPhase.verifying:
         return Column(
           children: [
-            const CircularProgressIndicator(),
+            const Icon(Icons.hourglass_top_rounded,
+                size: 48, color: Colors.blueGrey),
             const SizedBox(height: 16),
             Text(
               _statusMessage ?? 'Processing payment...',

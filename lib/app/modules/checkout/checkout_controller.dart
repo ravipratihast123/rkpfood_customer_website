@@ -74,7 +74,7 @@ class _PaymentVerification {
   });
 }
 
-class CheckoutController extends GetxController {
+class CheckoutController extends GetxController with WidgetsBindingObserver {
   final AddressRepository _addressRepo = AddressRepository();
   final OrderRepository _orderRepo = OrderRepository();
   final ApiClient _api = Get.find<ApiClient>();
@@ -127,6 +127,8 @@ class CheckoutController extends GetxController {
   final RxString paymentStatusMessage = ''.obs;
   final RxString paymentFailureMessage = ''.obs;
 
+  bool get hasPendingVerification => _pendingVerification != null;
+
   _PendingPaymentSession? _pendingSession;
   _PaymentVerification? _pendingVerification;
   String? _idempotencyKey;
@@ -134,10 +136,12 @@ class CheckoutController extends GetxController {
   bool _verificationInProgress = false;
   bool _paymentAttemptActive = false;
   bool _checkoutDialogOpen = false;
+  Timer? _reconcileTimer;
 
   @override
   void onInit() {
     super.onInit();
+    WidgetsBinding.instance.addObserver(this);
 
     _cartController = Get.find<CartController>();
 
@@ -449,7 +453,16 @@ class CheckoutController extends GetxController {
       return;
     }
 
-    _openPaymentDialog();
+    if (!_openPaymentDialog()) {
+      isProcessing.value = false;
+      _paymentAttemptActive = false;
+      showSafeSnackbar(
+        'Payment Error',
+        'Unable to show the payment window. Please try again.',
+      );
+      return;
+    }
+
     await _beginRazorpayCheckout();
   }
 
@@ -460,10 +473,10 @@ class CheckoutController extends GetxController {
     return 'chk_${DateTime.now().microsecondsSinceEpoch}_$hex';
   }
 
-  void _openPaymentDialog() {
-    if (_checkoutDialogOpen) return;
+  bool _openPaymentDialog() {
+    if (_checkoutDialogOpen) return true;
     final ctx = Get.overlayContext ?? Get.context;
-    if (ctx == null) return;
+    if (ctx == null) return false;
     _checkoutDialogOpen = true;
     Get.dialog<void>(
       CheckoutPaymentDialog(controller: this),
@@ -471,6 +484,7 @@ class CheckoutController extends GetxController {
     ).whenComplete(() {
       _checkoutDialogOpen = false;
     });
+    return true;
   }
 
   void _closePaymentDialog() {
@@ -663,7 +677,12 @@ class CheckoutController extends GetxController {
     paymentStatusMessage.value =
         'Complete your payment in Razorpay Checkout.';
 
-    final opened = _native!.open(options);
+    var opened = false;
+    try {
+      opened = _native!.open(options);
+    } catch (_) {
+      opened = false;
+    }
     if (!opened) {
       _setFailure(
         CheckoutPaymentStage.failed,
@@ -856,6 +875,8 @@ class CheckoutController extends GetxController {
   }
 
   void _resetPaymentState() {
+    _reconcileTimer?.cancel();
+    _reconcileTimer = null;
     isProcessing.value = false;
     _paymentAttemptActive = false;
     _pendingSession = null;
@@ -863,6 +884,82 @@ class CheckoutController extends GetxController {
     paymentStage.value = CheckoutPaymentStage.idle;
     paymentStatusMessage.value = '';
     paymentFailureMessage.value = '';
+  }
+
+  // --------------------------------------------------
+  // Lifecycle recovery for a lost native checkout callback
+  // --------------------------------------------------
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    if (!_isRazorpayNativeSupported) return;
+    if (paymentStage.value != CheckoutPaymentStage.processingPayment) return;
+    if (_pendingSession == null) return;
+
+    _reconcileTimer?.cancel();
+    _reconcileTimer = Timer(const Duration(milliseconds: 900), () {
+      if (!isClosed &&
+          paymentStage.value == CheckoutPaymentStage.processingPayment) {
+        unawaited(_reconcilePendingNativePayment());
+      }
+    });
+  }
+
+  Future<void> _reconcilePendingNativePayment() async {
+    final session = _pendingSession;
+    if (session == null || _verificationInProgress) return;
+
+    try {
+      final status = await _orderRepo.getCheckoutStatus(
+        session.razorpayOrderId,
+        reconcile: true,
+      );
+      final statusText = (status['status'] ?? '').toString().toLowerCase();
+      final paymentStatus =
+          (status['paymentStatus'] ?? '').toString().toLowerCase();
+      final confirmed = status['verified'] == true ||
+          paymentStatus == 'captured' ||
+          paymentStatus == 'paid' ||
+          statusText == 'success';
+
+      if (confirmed) {
+        paymentStage.value = CheckoutPaymentStage.success;
+        paymentStatusMessage.value =
+            'Payment successful. Your order is confirmed.';
+        paymentFailureMessage.value = '';
+        return;
+      }
+
+      if (paymentStage.value != CheckoutPaymentStage.processingPayment) return;
+
+      if (statusText == 'failed' || paymentStatus == 'failed') {
+        _setFailure(
+          CheckoutPaymentStage.failed,
+          'Payment failed. Please try again.',
+        );
+        return;
+      }
+      if (statusText == 'cancelled' || paymentStatus == 'cancelled') {
+        _setFailure(
+          CheckoutPaymentStage.cancelled,
+          'Payment was cancelled.',
+        );
+        return;
+      }
+
+      _setFailure(
+        CheckoutPaymentStage.verificationPending,
+        'Payment was not confirmed by the server yet. Tap Retry Verification to check again.',
+      );
+    } catch (_) {
+      if (paymentStage.value == CheckoutPaymentStage.processingPayment) {
+        _setFailure(
+          CheckoutPaymentStage.verificationPending,
+          'Could not confirm the payment status. Tap Retry Verification to check again.',
+        );
+      }
+    }
   }
 
   // --------------------------------------------------
@@ -1024,6 +1121,8 @@ class CheckoutController extends GetxController {
 
   @override
   void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _reconcileTimer?.cancel();
     _nativeSuccessSub?.cancel();
     _nativeErrorSub?.cancel();
     _nativeWalletSub?.cancel();

@@ -646,13 +646,14 @@ class CheckoutView extends GetView<CheckoutController> {
                 minimumSize: const Size(176, 54),
               ),
               child: controller.isProcessing.value
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
+                  ? const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.hourglass_top_rounded,
+                            size: 16, color: Colors.white),
+                        SizedBox(width: 8),
+                        Text('Please wait...'),
+                      ],
                     )
                   : Text(
                       controller.paymentMethod.value == 'cod'

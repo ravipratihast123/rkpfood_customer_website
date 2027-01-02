@@ -136,7 +136,9 @@ class CheckoutPaymentDialog extends StatelessWidget {
             controller.retryPayment();
           },
           child: Text(
-            isVerificationPending ? 'Retry Verification' : 'Retry Payment',
+            isVerificationPending && controller.hasPendingVerification
+                ? 'Retry Verification'
+                : 'Retry Payment',
           ),
         ),
       ];
