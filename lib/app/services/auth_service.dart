@@ -21,19 +21,13 @@ class AuthService extends GetxService {
     }
   }
 
-  static const String _webGoogleClientId =
-      String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
   GoogleSignIn? _googleSignInClient;
+  bool _googleSignInInFlight = false;
+  bool _googleRedirectCheckInFlight = false;
 
-  GoogleSignIn? _getGoogleSignIn() {
-    if (_googleSignInClient != null) return _googleSignInClient;
-    if (kIsWeb) {
-      if (_webGoogleClientId.isEmpty) return null;
-      _googleSignInClient = GoogleSignIn(clientId: _webGoogleClientId);
-    } else {
-      _googleSignInClient = GoogleSignIn();
-    }
-    return _googleSignInClient;
+  GoogleSignIn? _getNativeGoogleSignIn() {
+    if (kIsWeb) return null;
+    return _googleSignInClient ??= GoogleSignIn();
   }
 
   final ApiClient _api = Get.find<ApiClient>();
@@ -212,85 +206,263 @@ class AuthService extends GetxService {
     }
   }
 
-  Future<Map<String, dynamic>> signInWithGoogle() async {
-    try {
-      final googleSignIn = _getGoogleSignIn();
-      if (googleSignIn == null) {
+  Map<String, dynamic> _googleAuthError(fb.FirebaseAuthException e) {
+    switch (e.code) {
+      case 'popup-closed-by-user':
+      case 'cancelled-popup-request':
+      case 'web-context-cancelled':
+        return {'message': 'Google sign-in was cancelled.', 'cancelled': true};
+      case 'popup-blocked':
         return {
-          'success': false,
           'message':
-              'Google sign-in is not configured for web. Please use email login.',
+              'The sign-in popup was blocked by the browser. Allow popups and try again.'
         };
-      }
-      final googleUser = await googleSignIn.signIn();
-      if (googleUser == null) {
-        return {'success': false, 'message': 'Google sign-in cancelled'};
-      }
-
-      final googleAuth = await googleUser.authentication;
-      final credential = fb.GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
-
-      if (_firebaseAuth == null) {
+      case 'unauthorized-domain':
         return {
-          'success': false,
-          'message': 'Firebase authentication is uninitialized',
+          'message':
+              'Google sign-in is not authorized for this website domain. Add this domain in Firebase Authentication settings.'
         };
-      }
-      final userCredential =
-          await _firebaseAuth!.signInWithCredential(credential);
-      final idToken = await userCredential.user?.getIdToken();
-      if (idToken == null || idToken.isEmpty) {
+      case 'operation-not-allowed':
         return {
-          'success': false,
-          'message': 'Could not obtain Firebase ID token',
+          'message': 'Google sign-in is not enabled for this Firebase project.'
         };
-      }
+      case 'account-exists-with-different-credential':
+        return {
+          'message':
+              'An account already exists with this email using a different sign-in method.'
+        };
+      case 'network-request-failed':
+        return {
+          'message':
+              'Network error. Check your internet connection and try again.'
+        };
+      case 'invalid-credential':
+      case 'credential-already-in-use':
+      case 'user-disabled':
+        return {
+          'message': 'Google sign-in could not be completed. Please try again.'
+        };
+      default:
+        final message = (e.message ?? '').trim();
+        return {
+          'message': message.isNotEmpty
+              ? message
+              : 'Google sign-in failed. Please try again.'
+        };
+    }
+  }
 
-      final data = await _authRepo.loginWithFirebase(
-        firebaseToken: idToken,
-        fcmToken: _storage.fcmToken,
-        deviceInfo: _deviceDescription(),
-      );
-
-      if (data['success'] == true && data['data'] != null) {
-        final resData = Map<String, dynamic>.from(data['data'] as Map);
-        final token = resData['token']?.toString() ?? '';
-        final refreshToken = resData['refreshToken']?.toString();
-        final sid = resData['sessionId']?.toString();
-        final user = UserModel.fromJson(
-          Map<String, dynamic>.from(resData['user'] as Map),
-        );
-        final perms = (resData['permissions'] as List?)
-                ?.map((e) => e.toString())
-                .toList() ??
-            const <String>[];
-
-        await _session.persistAuthenticatedSession(
-          accessToken: token,
-          refreshToken: refreshToken,
-          sid: sid,
-          user: user,
-          userPermissions: perms,
-        );
-        currentUser.value = user;
-
-        return {'success': true, 'user': user, 'permissions': perms};
-      }
-
+  Future<Map<String, dynamic>> _persistFirebaseBackendSession(
+    Map<String, dynamic> data,
+  ) async {
+    if (data['success'] != true || data['data'] == null) {
       return {
         'success': false,
         'message': data['message'] ?? 'Google login failed',
       };
+    }
+    final resData = Map<String, dynamic>.from(data['data'] as Map);
+    final token = resData['token']?.toString() ?? '';
+    final refreshToken = resData['refreshToken']?.toString();
+    final sid = resData['sessionId']?.toString();
+    final user = UserModel.fromJson(
+      Map<String, dynamic>.from(resData['user'] as Map),
+    );
+    final perms = (resData['permissions'] as List?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const <String>[];
+
+    await _session.persistAuthenticatedSession(
+      accessToken: token,
+      refreshToken: refreshToken,
+      sid: sid,
+      user: user,
+      userPermissions: perms,
+    );
+    currentUser.value = user;
+    return {'success': true, 'user': user, 'permissions': perms};
+  }
+
+  Future<Map<String, dynamic>> _loginOrRegisterGoogleUser({
+    required String idToken,
+    String? name,
+    String? email,
+    String? phone,
+  }) async {
+    final fcmToken = _storage.fcmToken;
+    Map<String, dynamic> data;
+    try {
+      data = await _authRepo.loginWithFirebase(
+        firebaseToken: idToken,
+        fcmToken: fcmToken,
+        deviceInfo: _deviceDescription(),
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 404) rethrow;
+
+      // New Google account: create it through the existing registration API as
+      // a customer. The backend verifies the same Firebase ID token and never
+      // lets public registration assign an admin role.
+      final cleanName = (name ?? '').trim();
+      final cleanEmail = (email ?? '').trim();
+      data = await _authRepo.register({
+        'firebaseToken': idToken,
+        'name': cleanName.isNotEmpty
+            ? cleanName
+            : (cleanEmail.isNotEmpty
+                ? cleanEmail.split('@').first
+                : 'Google User'),
+        'role': 'customer',
+        'deviceInfo': _deviceDescription(),
+        if (cleanEmail.isNotEmpty) 'email': cleanEmail,
+        if ((phone ?? '').trim().isNotEmpty) 'phone': phone!.trim(),
+        if (fcmToken != null && fcmToken.isNotEmpty) 'fcmToken': fcmToken,
+      });
+    }
+    return _persistFirebaseBackendSession(data);
+  }
+
+  Future<Map<String, dynamic>> _completeGoogleCredential(
+    fb.UserCredential userCredential,
+  ) async {
+    final firebaseUser = userCredential.user;
+    if (firebaseUser == null) {
+      return {
+        'success': false,
+        'message': 'Google sign-in did not return a Firebase user.',
+      };
+    }
+    final idToken = await firebaseUser.getIdToken();
+    if (idToken == null || idToken.isEmpty) {
+      return {
+        'success': false,
+        'message': 'Could not obtain Firebase ID token.',
+      };
+    }
+    return _loginOrRegisterGoogleUser(
+      idToken: idToken,
+      name: firebaseUser.displayName,
+      email: firebaseUser.email,
+      phone: firebaseUser.phoneNumber,
+    );
+  }
+
+  Future<Map<String, dynamic>> _signInWithGoogleWeb() async {
+    final auth = _firebaseAuth;
+    if (auth == null) {
+      return {
+        'success': false,
+        'message': 'Firebase authentication is uninitialized',
+      };
+    }
+    final provider = fb.GoogleAuthProvider()
+      ..addScope('email')
+      ..addScope('profile');
+    try {
+      final credential = await auth.signInWithPopup(provider);
+      return _completeGoogleCredential(credential);
+    } on fb.FirebaseAuthException catch (e) {
+      if (e.code == 'popup-blocked' ||
+          e.code == 'operation-not-supported-in-this-environment') {
+        try {
+          await auth.signInWithRedirect(provider);
+          return {
+            'success': false,
+            'redirecting': true,
+            'message': 'Redirecting to Google sign-in...',
+          };
+        } on fb.FirebaseAuthException catch (redirectError) {
+          return {'success': false, ..._googleAuthError(redirectError)};
+        }
+      }
+      return {'success': false, ..._googleAuthError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> _signInWithGoogleNative() async {
+    final googleSignIn = _getNativeGoogleSignIn();
+    if (googleSignIn == null) {
+      return {
+        'success': false,
+        'message': 'Google sign-in is not available on this platform.',
+      };
+    }
+    final googleUser = await googleSignIn.signIn();
+    if (googleUser == null) {
+      return {
+        'success': false,
+        'message': 'Google sign-in was cancelled.',
+        'cancelled': true,
+      };
+    }
+    final googleAuth = await googleUser.authentication;
+    final credential = fb.GoogleAuthProvider.credential(
+      accessToken: googleAuth.accessToken,
+      idToken: googleAuth.idToken,
+    );
+    final auth = _firebaseAuth;
+    if (auth == null) {
+      return {
+        'success': false,
+        'message': 'Firebase authentication is uninitialized',
+      };
+    }
+    final userCredential = await auth.signInWithCredential(credential);
+    return _completeGoogleCredential(userCredential);
+  }
+
+  Future<Map<String, dynamic>> signInWithGoogle() async {
+    if (_googleSignInInFlight) {
+      return {
+        'success': false,
+        'message': 'Google sign-in is already in progress.',
+      };
+    }
+    _googleSignInInFlight = true;
+    try {
+      return kIsWeb
+          ? await _signInWithGoogleWeb()
+          : await _signInWithGoogleNative();
+    } on fb.FirebaseAuthException catch (e) {
+      return {'success': false, ..._googleAuthError(e)};
     } on DioException catch (e) {
       return {
         'success': false,
-        'message': _authRepo.extractErrorMessage(e, fallback: 'Google login failed'),
+        'message':
+            _authRepo.extractErrorMessage(e, fallback: 'Google login failed'),
       };
     } catch (e) {
       return {'success': false, 'message': e.toString()};
+    } finally {
+      _googleSignInInFlight = false;
+    }
+  }
+
+  /// Completes a Google redirect sign-in after the browser returns to the app.
+  /// Returns null when there is no pending redirect result.
+  Future<Map<String, dynamic>?> completePendingGoogleRedirect() async {
+    if (!kIsWeb || _googleRedirectCheckInFlight) return null;
+    final auth = _firebaseAuth;
+    if (auth == null) return null;
+
+    _googleRedirectCheckInFlight = true;
+    try {
+      final credential = await auth.getRedirectResult();
+      if (credential.user == null) return null;
+      return _completeGoogleCredential(credential);
+    } on fb.FirebaseAuthException catch (e) {
+      return {'success': false, ..._googleAuthError(e)};
+    } on DioException catch (e) {
+      return {
+        'success': false,
+        'message':
+            _authRepo.extractErrorMessage(e, fallback: 'Google login failed'),
+      };
+    } catch (e) {
+      return {'success': false, 'message': e.toString()};
+    } finally {
+      _googleRedirectCheckInFlight = false;
     }
   }
 

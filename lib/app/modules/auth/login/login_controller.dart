@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/utils/safe_snackbar.dart';
@@ -13,9 +14,33 @@ class LoginController extends GetxController {
   final RxBool isGoogleLoading = false.obs;
   final RxBool obscurePassword = true.obs;
 
+  @override
+  void onInit() {
+    super.onInit();
+    if (kIsWeb) {
+      Future<void>.microtask(_completeGoogleRedirect);
+    }
+  }
+
+  Future<void> _completeGoogleRedirect() async {
+    final result = await _auth.completePendingGoogleRedirect();
+    if (result == null) return;
+    if (result['success'] == true) {
+      Get.offAllNamed(_auth.dashboardRoute);
+      return;
+    }
+    if (result['cancelled'] != true) {
+      showSafeSnackbar(
+        'Google Sign-In Failed',
+        result['message']?.toString() ?? 'Something went wrong',
+      );
+    }
+  }
+
   void togglePasswordVisibility() => obscurePassword.toggle();
 
   Future<void> login() async {
+    if (isLoading.value || isGoogleLoading.value) return;
     if (!formKey.currentState!.validate()) return;
     isLoading.value = true;
     try {
@@ -41,14 +66,19 @@ class LoginController extends GetxController {
   }
 
   Future<void> loginWithGoogle() async {
+    if (isGoogleLoading.value || isLoading.value) return;
     isGoogleLoading.value = true;
     try {
       final result = await _auth.signInWithGoogle();
       if (result['success'] == true) {
         Get.offAllNamed(_auth.dashboardRoute);
+      } else if (result['redirecting'] == true) {
+        // The browser is redirecting to Google; do not show an error snackbar.
       } else {
         showSafeSnackbar(
-          'Google Sign-In Failed',
+          result['cancelled'] == true
+              ? 'Google Sign-In Cancelled'
+              : 'Google Sign-In Failed',
           result['message']?.toString() ?? 'Something went wrong',
         );
       }

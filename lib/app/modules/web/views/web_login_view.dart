@@ -92,7 +92,8 @@ class WebLoginView extends GetView<LoginController> {
                             () => SizedBox(
                               height: 48,
                               child: FilledButton(
-                                onPressed: controller.isLoading.value
+                                onPressed: controller.isLoading.value ||
+                                        controller.isGoogleLoading.value
                                     ? null
                                     : controller.login,
                                 style: FilledButton.styleFrom(
@@ -109,6 +110,69 @@ class WebLoginView extends GetView<LoginController> {
                                   controller.isLoading.value
                                       ? 'Signing in...'
                                       : 'Sign in',
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const Row(
+                            children: [
+                              Expanded(
+                                child: Divider(color: Color(0xFFE2E8F0)),
+                              ),
+                              Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 10),
+                                child: Text(
+                                  'or',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: WebColors.muted,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Divider(color: Color(0xFFE2E8F0)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Obx(
+                            () => SizedBox(
+                              height: 48,
+                              child: OutlinedButton.icon(
+                                onPressed: controller.isLoading.value ||
+                                        controller.isGoogleLoading.value
+                                    ? null
+                                    : controller.loginWithGoogle,
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: WebColors.text,
+                                  side: const BorderSide(
+                                    color: Color(0xFFCBD5E1),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                icon: controller.isGoogleLoading.value
+                                    ? const Icon(
+                                        Icons.hourglass_top_rounded,
+                                        size: 18,
+                                        color: WebColors.muted,
+                                      )
+                                    : const Icon(
+                                        Icons.g_mobiledata_rounded,
+                                        size: 26,
+                                        color: Colors.red,
+                                      ),
+                                label: Text(
+                                  controller.isGoogleLoading.value
+                                      ? 'Signing in with Google...'
+                                      : 'Continue with Google',
                                 ),
                               ),
                             ),

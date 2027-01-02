@@ -48,6 +48,9 @@ class AuthController extends GetxController {
   Future<Map<String, dynamic>> signInWithGoogle() =>
       _authService.signInWithGoogle();
 
+  Future<Map<String, dynamic>?> completePendingGoogleRedirect() =>
+      _authService.completePendingGoogleRedirect();
+
   Future<Map<String, dynamic>> forgotPassword(String email) =>
       _authService.forgotPassword(email);
 
