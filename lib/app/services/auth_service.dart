@@ -306,13 +306,14 @@ class AuthService extends GetxService {
       // lets public registration assign an admin role.
       final cleanName = (name ?? '').trim();
       final cleanEmail = (email ?? '').trim();
+      var resolvedName = cleanName;
+      if (resolvedName.length < 2 && cleanEmail.isNotEmpty) {
+        resolvedName = cleanEmail.split('@').first;
+      }
+      if (resolvedName.length < 2) resolvedName = 'Google User';
       data = await _authRepo.register({
         'firebaseToken': idToken,
-        'name': cleanName.isNotEmpty
-            ? cleanName
-            : (cleanEmail.isNotEmpty
-                ? cleanEmail.split('@').first
-                : 'Google User'),
+        'name': resolvedName,
         'role': 'customer',
         'deviceInfo': _deviceDescription(),
         if (cleanEmail.isNotEmpty) 'email': cleanEmail,
